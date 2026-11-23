@@ -1,0 +1,4205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>chainsfr the game</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background: #0d1117;
+      color: #fff;
+      font-family: 'Courier New', Courier, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    #game-container {
+      position: relative;
+      border: 4px solid #30363d;
+      border-radius: 12px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85), 0 0 25px rgba(88, 166, 255, 0.2);
+      background: #000;
+    }
+
+    canvas {
+      display: block;
+      width: 960px;
+      height: 540px;
+      border-radius: 8px;
+      background: #5c94fc;
+    }
+
+    /* Screen Rainbow Invincibility Glow */
+    #invincible-glow {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 8;
+      border: 12px solid transparent;
+      border-radius: 8px;
+      box-shadow: inset 0 0 45px rgba(255, 0, 0, 0.8), inset 0 0 20px rgba(255, 255, 0, 0.9);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    #invincible-glow.active {
+      opacity: 1;
+      animation: rainbowCycle 1.2s linear infinite;
+    }
+
+    #invincible-glow.flashing {
+      animation: rainbowCycle 0.3s linear infinite, glowFlash 0.2s steps(2, start) infinite;
+    }
+
+    @keyframes rainbowCycle {
+      0% { box-shadow: inset 0 0 50px #ff007f, inset 0 0 25px #ff0000; border-color: #ff007f; }
+      25% { box-shadow: inset 0 0 50px #ffea00, inset 0 0 25px #ff7700; border-color: #ffea00; }
+      50% { box-shadow: inset 0 0 50px #00f2fe, inset 0 0 25px #00ff66; border-color: #00f2fe; }
+      75% { box-shadow: inset 0 0 50px #9b51e0, inset 0 0 25px #38ef7d; border-color: #9b51e0; }
+      100% { box-shadow: inset 0 0 50px #ff007f, inset 0 0 25px #ff0000; border-color: #ff007f; }
+    }
+
+    @keyframes glowFlash {
+      0% { opacity: 1; }
+      50% { opacity: 0.15; }
+      100% { opacity: 1; }
+    }
+
+    /* Overlay UI */
+    .screen-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(13, 17, 23, 0.92);
+      backdrop-filter: blur(4px);
+      z-index: 10;
+      text-align: center;
+      padding: 24px;
+      border-radius: 8px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    h1.title-text {
+      font-size: 44px;
+      letter-spacing: 2px;
+      color: #ffde59;
+      text-shadow: 4px 4px 0 #b33939, 7px 7px 0 #2c2c54;
+      margin-bottom: 6px;
+      text-transform: lowercase;
+    }
+
+    .subtitle {
+      font-size: 15px;
+      color: #70a1ff;
+      margin-bottom: 18px;
+      font-weight: bold;
+    }
+
+    .controls-hint {
+      background: rgba(22, 27, 34, 0.85);
+      border: 2px dashed #4ecca3;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.8;
+      color: #e0e0e0;
+      margin-bottom: 20px;
+      max-width: 620px;
+    }
+
+    .controls-hint span {
+      color: #ffde59;
+      font-weight: bold;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      margin-top: 5px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .pixel-btn {
+      background: #ff4757;
+      color: #fff;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 15px;
+      font-weight: bold;
+      border: 3px solid #fff;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-transform: uppercase;
+      box-shadow: 4px 4px 0 #1e272e;
+      transition: all 0.12s ease;
+      outline: none;
+    }
+
+    .pixel-btn:hover:not(:disabled) {
+      background: #ff6b81;
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0 #1e272e;
+    }
+
+    .pixel-btn:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 #1e272e;
+    }
+
+    .pixel-btn:disabled {
+      background: #4b6584 !important;
+      border-color: #778ca3 !important;
+      color: #a5b1c2 !important;
+      cursor: not-allowed;
+      box-shadow: none;
+      opacity: 0.75;
+    }
+
+    .speaker-toggle {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 20;
+      background: rgba(22, 27, 34, 0.75);
+      border: 1px solid #777;
+      color: #fff;
+      padding: 6px 14px;
+      font-size: 12px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    #hud {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      z-index: 5;
+      font-size: 13px;
+      font-weight: bold;
+      color: #fff;
+      text-shadow: 2px 2px 0 #000;
+      pointer-events: none;
+      display: flex;
+      gap: 12px;
+    }
+
+    .hud-badge {
+      background: rgba(22, 27, 34, 0.8);
+      padding: 5px 12px;
+      border-radius: 6px;
+      border: 1px solid #4ecca3;
+    }
+
+    #hud-invincible {
+      background: linear-gradient(90deg, #ff007f, #ffd32a);
+      color: #000;
+      border: 1px solid #fff;
+      display: none;
+      font-weight: 900;
+    }
+
+    /* Floating party & powerup notification banners */
+    #party-banner {
+      position: absolute;
+      top: 48px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9;
+      background: linear-gradient(90deg, #ff9ff3, #feca57, #48dbfb);
+      color: #111;
+      font-size: 15px;
+      font-weight: 900;
+      padding: 8px 22px;
+      border: 3px solid #fff;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.65);
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    #party-banner.hidden {
+      opacity: 0;
+      transform: translate(-50%, -20px);
+    }
+
+    /* JRPG Dialogue Box for World 2 */
+    #dialogue-box {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 860px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 3px solid #f59e0b;
+      border-radius: 10px;
+      padding: 16px 24px;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.85);
+    }
+
+    #dialogue-speaker {
+      font-size: 16px;
+      font-weight: bold;
+      color: #f59e0b;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #dialogue-text {
+      font-size: 15px;
+      line-height: 1.6;
+      color: #f8fafc;
+      min-height: 48px;
+    }
+
+    #dialogue-prompt {
+      align-self: flex-end;
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 4px;
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    /* Interactive Minigame Overlay */
+    #minigame-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 12;
+      background: rgba(10, 15, 26, 0.88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="game-container">
+    <div id="invincible-glow"></div>
+
+    <div id="hud">
+      <div class="hud-badge" id="hud-level">LEVEL 1</div>
+      <div class="hud-badge" id="hud-status">Protagonist: ChainsFR</div>
+      <div class="hud-badge" id="hud-party">Objective: Stomp Jordan Johnson!</div>
+      <div class="hud-badge" id="hud-invincible">INVINCIBLE: 7.0s</div>
+    </div>
+
+    <div id="party-banner" class="hidden">★ BOB JOINED THE PARTY! ★</div>
+
+    <!-- JRPG Dialogue Box for World 2 -->
+    <div id="dialogue-box" class="hidden">
+      <div id="dialogue-speaker"><span>👤</span> ChainsFR</div>
+      <div id="dialogue-text">Dialogue goes here...</div>
+      <div id="dialogue-prompt">[PRESS SPACE TO CONTINUE]</div>
+    </div>
+    
+    <button id="sound-btn" class="speaker-toggle">Sound: ON</button>
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+    <!-- Title Screen -->
+    <div id="title-screen" class="screen-overlay">
+      <h1 class="title-text">chainsfr the game</h1>
+      <p class="subtitle">World 1: Platformer Trilogy &bull; World 2: Japan RPG Adventure</p>
+      
+      <div class="controls-hint">
+        <span>World 1 (Platformer):</span> Arrows = Move &bull; Space = Jump & Stomp<br>
+        <span>World 2 (Japan RPG):</span> Arrows = Multi-direction Walk &bull; Space = Interact & Minigames<br>
+        🍣 <span>Quests:</span> Osaka Night Food (Eating Minigame) &bull; Airbnb &bull; Night Club &bull; Darts with a Girl &bull; Hotel & Alleyway Encounter!
+      </div>
+
+      <div class="btn-row">
+        <button id="lvl1-btn" class="pixel-btn">W1-L1: Verity</button>
+        <button id="lvl2-btn" class="pixel-btn" style="background:#0984e3;">W1-L2: Falsity 🔒</button>
+        <button id="lvl3-btn" class="pixel-btn" style="background:#e84393;">W1-L3: Lovity 🔒</button>
+        <button id="w2-btn" class="pixel-btn" style="background:#10b981;">World 2: Japan RPG 🇯🇵 🔒</button>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-screen" class="screen-overlay hidden">
+      <h1 class="title-text" style="color:#ff4757; text-shadow: 4px 4px 0 #570000;">GAME OVER</h1>
+      <p class="subtitle" id="gameover-msg">You were defeated!</p>
+      <div class="btn-row">
+        <button id="retry-btn" class="pixel-btn">Try Again</button>
+        <button id="gameover-title-btn" class="pixel-btn" style="background:#636e72;">Title Screen</button>
+      </div>
+    </div>
+
+    <!-- Victory Screen -->
+    <div id="victory-screen" class="screen-overlay hidden">
+      <h1 class="title-text" id="victory-title" style="color:#2ed573; text-shadow: 4px 4px 0 #005f24;">VICTORY!</h1>
+      <p class="subtitle" id="victory-subtitle">Level Complete!</p>
+      <div class="controls-hint" id="victory-quote-box" style="border-color:#ffde59;">
+        💬 <span id="victory-quote" style="font-size:16px;">"como se dice im trynna verity"</span>
+      </div>
+      <div class="btn-row">
+        <button id="nextlevel-btn" class="pixel-btn" style="background:#2ed573;">Next Level</button>
+        <button id="start-w2-btn" class="pixel-btn" style="background:#10b981;">Start World 2: Japan RPG 🇯🇵</button>
+        <button id="playagain-btn" class="pixel-btn" style="background:#0984e3;">Replay Level</button>
+        <button id="victory-title-btn" class="pixel-btn" style="background:#636e72;">Title</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- GAME WORLDS & MODES ---
+    const MODE_PLATFORMER = 'PLATFORMER';
+    const MODE_RPG = 'RPG';
+    let currentMode = MODE_PLATFORMER;
+
+    // --- PROGRESSION & UNLOCK SYSTEM ---
+    let unlockedLevel = 1;
+    let unlockedWorld2 = false;
+    try {
+      unlockedLevel = parseInt(localStorage.getItem('chainsfr_unlocked_level') || '1', 10);
+      if (isNaN(unlockedLevel) || unlockedLevel < 1) unlockedLevel = 1;
+      unlockedWorld2 = localStorage.getItem('chainsfr_unlocked_w2') === 'true';
+    } catch(e) {
+      unlockedLevel = 1;
+      unlockedWorld2 = false;
+    }
+
+    function saveUnlock(lvl) {
+      if (lvl > unlockedLevel) {
+        unlockedLevel = lvl;
+        try { localStorage.setItem('chainsfr_unlocked_level', unlockedLevel.toString()); } catch(e) {}
+      }
+      refreshTitleButtons();
+    }
+
+    function unlockWorld2() {
+      unlockedWorld2 = true;
+      try { localStorage.setItem('chainsfr_unlocked_w2', 'true'); } catch(e) {}
+      refreshTitleButtons();
+    }
+
+    function refreshTitleButtons() {
+      const lvl2Btn = document.getElementById('lvl2-btn');
+      const lvl3Btn = document.getElementById('lvl3-btn');
+      const w2Btn = document.getElementById('w2-btn');
+
+      if (unlockedLevel >= 2) {
+        lvl2Btn.textContent = "W1-L2: Falsity";
+        lvl2Btn.disabled = false;
+      } else {
+        lvl2Btn.textContent = "Level 2 🔒";
+        lvl2Btn.disabled = true;
+      }
+
+      if (unlockedLevel >= 3) {
+        lvl3Btn.textContent = "W1-L3: Lovity";
+        lvl3Btn.disabled = false;
+      } else {
+        lvl3Btn.textContent = "Level 3 🔒";
+        lvl3Btn.disabled = true;
+      }
+
+      if (unlockedWorld2 || unlockedLevel >= 3) {
+        w2Btn.textContent = "World 2: Japan RPG 🇯🇵";
+        w2Btn.disabled = false;
+      } else {
+        w2Btn.textContent = "World 2 🔒";
+        w2Btn.disabled = true;
+      }
+    }
+
+    // --- AUDIO SYSTEM (Web Audio API Synthesizer) ---
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioContext();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      playJump() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(460, now + 0.16);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.16);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      }
+      playStomp() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(50, now + 0.2);
+        gain.gain.setValueAtTime(0.35, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.2);
+
+        const ping = this.ctx.createOscillator();
+        const pGain = this.ctx.createGain();
+        ping.type = 'sine';
+        ping.frequency.setValueAtTime(587.33, now + 0.05);
+        ping.frequency.setValueAtTime(880, now + 0.12);
+        pGain.gain.setValueAtTime(0.22, now + 0.05);
+        pGain.gain.linearRampToValueAtTime(0.01, now + 0.32);
+        ping.connect(pGain);
+        pGain.connect(this.ctx.destination);
+        ping.start(now + 0.05);
+        ping.stop(now + 0.32);
+      }
+      playRecruit() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [261.63, 329.63, 392.00, 523.25, 659.25];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+          gain.gain.setValueAtTime(0.25, now + idx * 0.08);
+          gain.gain.linearRampToValueAtTime(0.01, now + idx * 0.08 + 0.22);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.24);
+        });
+      }
+      playPowerup() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [349.23, 440.0, 523.25, 698.46, 880.0, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+          gain.gain.setValueAtTime(0.22, now + idx * 0.06);
+          gain.gain.linearRampToValueAtTime(0.01, now + idx * 0.06 + 0.18);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.06);
+          osc.stop(now + idx * 0.06 + 0.2);
+        });
+      }
+      playChomp() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.linearRampToValueAtTime(80, now + 0.12);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      }
+      playDartHit() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.linearRampToValueAtTime(120, now + 0.1);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.1);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      }
+      playAlert() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(650, now);
+        osc.frequency.setValueAtTime(850, now + 0.08);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.2);
+      }
+      playHurt() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.linearRampToValueAtTime(60, now + 0.25);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+      playWin() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [261.63, 329.63, 392.00, 523.25];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+          gain.gain.setValueAtTime(0.25, now + idx * 0.12);
+          gain.gain.linearRampToValueAtTime(0.01, now + idx * 0.12 + 0.28);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.12);
+          osc.stop(now + idx * 0.12 + 0.3);
+        });
+      }
+    }
+
+    const sound = new SoundFX();
+
+    const soundBtn = document.getElementById('sound-btn');
+    soundBtn.addEventListener('click', () => {
+      sound.enabled = !sound.enabled;
+      soundBtn.textContent = `Sound: ${sound.enabled ? 'ON' : 'OFF'}`;
+    });
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+
+    const V_WIDTH = 480;
+    const V_HEIGHT = 270;
+    let LEVEL_WIDTH = 2500;
+    const GROUND_Y = 226;
+
+    let currentLevel = 1;
+
+    // Keys State
+    const keys = {
+      left: false,
+      right: false,
+      up: false,
+      down: false,
+      jump: false,
+      jumpPressed: false,
+      spacePressed: false
+    };
+
+    window.addEventListener('keydown', (e) => {
+      sound.init();
+
+      const code = e.code || '';
+      const key = e.key || '';
+
+      const isSpace = (code === 'Space' || key === ' ' || key === 'Spacebar');
+      const isEnter = (code === 'Enter' || key === 'Enter');
+      const isEscape = (code === 'Escape' || key === 'Escape');
+
+      const isLeft = (code === 'ArrowLeft' || key === 'ArrowLeft' || key === 'Left' || code === 'KeyA' || key === 'a' || key === 'A');
+      const isRight = (code === 'ArrowRight' || key === 'ArrowRight' || key === 'Right' || code === 'KeyD' || key === 'd' || key === 'D');
+      const isUp = (code === 'ArrowUp' || key === 'ArrowUp' || key === 'Up' || code === 'KeyW' || key === 'w' || key === 'W');
+      const isDown = (code === 'ArrowDown' || key === 'ArrowDown' || key === 'Down' || code === 'KeyS' || key === 's' || key === 'S');
+
+      // Dialogue advance check
+      if (activeDialogue) {
+        if (isSpace || isEnter || isEscape) {
+          advanceDialogue();
+          e.preventDefault();
+          return;
+        }
+      }
+
+      if (gameState === STATE_TITLE && (isSpace || isEnter)) {
+        startLevel(1);
+        return;
+      }
+      if ((gameState === STATE_GAMEOVER) && (isSpace || isEnter || code === 'KeyR' || key === 'r' || key === 'R')) {
+        if (currentMode === MODE_PLATFORMER) startLevel(currentLevel);
+        else startWorld2();
+        return;
+      }
+
+      // Left & Right: Move in both World 1 (Platformer) and World 2 (RPG)
+      if (isLeft) { keys.left = true; e.preventDefault(); }
+      if (isRight) { keys.right = true; e.preventDefault(); }
+
+      // Up & Down: ONLY move in World 2 (Top-down Japan RPG)!
+      if (isUp) {
+        if (currentMode === MODE_RPG) {
+          keys.up = true;
+        }
+        e.preventDefault();
+      }
+      if (isDown) {
+        if (currentMode === MODE_RPG) {
+          keys.down = true;
+        }
+        e.preventDefault();
+      }
+
+      // Spacebar: Jump in World 1, Interact & Minigames in World 2
+      if (isSpace) {
+        if (!keys.jump) keys.jumpPressed = true;
+        keys.jump = true;
+        keys.spacePressed = true;
+        e.preventDefault();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const code = e.code || '';
+      const key = e.key || '';
+
+      const isSpace = (code === 'Space' || key === ' ' || key === 'Spacebar');
+      const isLeft = (code === 'ArrowLeft' || key === 'ArrowLeft' || key === 'Left' || code === 'KeyA' || key === 'a' || key === 'A');
+      const isRight = (code === 'ArrowRight' || key === 'ArrowRight' || key === 'Right' || code === 'KeyD' || key === 'd' || key === 'D');
+      const isUp = (code === 'ArrowUp' || key === 'ArrowUp' || key === 'Up' || code === 'KeyW' || key === 'w' || key === 'W');
+      const isDown = (code === 'ArrowDown' || key === 'ArrowDown' || key === 'Down' || code === 'KeyS' || key === 's' || key === 'S');
+
+      if (isLeft) keys.left = false;
+      if (isRight) keys.right = false;
+      if (isUp) keys.up = false;
+      if (isDown) keys.down = false;
+      if (isSpace) {
+        keys.jump = false;
+        keys.spacePressed = false;
+      }
+    });
+
+    // --- GAME STATES ---
+    const STATE_TITLE = 'TITLE';
+    const STATE_PLAYING = 'PLAYING';
+    const STATE_GAMEOVER = 'GAMEOVER';
+    const STATE_VICTORY = 'VICTORY';
+    let gameState = STATE_TITLE;
+
+    // Particles System
+    let particles = [];
+    function spawnParticles(x, y, count, colors, speedMult = 1, isGravity = true) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const spd = (Math.random() * 2.6 + 1.2) * speedMult;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * spd,
+          vy: Math.sin(angle) * spd - (isGravity ? 1.4 : 0),
+          color: colors[Math.floor(Math.random() * colors.length)],
+          size: Math.random() * 3 + 2,
+          life: 1.0,
+          decay: Math.random() * 0.025 + 0.015,
+          gravity: isGravity ? 0.08 : 0
+        });
+      }
+    }
+
+    const partyBanner = document.getElementById('party-banner');
+    let bannerTimeout = null;
+    function showPartyBanner(text) {
+      partyBanner.textContent = text;
+      partyBanner.classList.remove('hidden');
+      if (bannerTimeout) clearTimeout(bannerTimeout);
+      bannerTimeout = setTimeout(() => {
+        partyBanner.classList.add('hidden');
+      }, 3500);
+    }
+
+    // --- JRPG DIALOGUE SYSTEM ---
+    const dialogueBox = document.getElementById('dialogue-box');
+    const dialogueSpeaker = document.getElementById('dialogue-speaker');
+    const dialogueText = document.getElementById('dialogue-text');
+
+    let activeDialogue = null;
+    let dialogueIndex = 0;
+    let dialogueCallback = null;
+
+    function playDialogue(dialogueLines, onComplete) {
+      activeDialogue = dialogueLines;
+      dialogueIndex = 0;
+      dialogueCallback = onComplete;
+      dialogueBox.classList.remove('hidden');
+      renderCurrentDialogue();
+    }
+
+    function renderCurrentDialogue() {
+      if (!activeDialogue || dialogueIndex >= activeDialogue.length) return;
+      const line = activeDialogue[dialogueIndex];
+      dialogueSpeaker.innerHTML = `${line.icon || '💬'} ${line.speaker}`;
+      dialogueText.textContent = line.text;
+    }
+
+    function advanceDialogue() {
+      if (!activeDialogue) return;
+      dialogueIndex++;
+      if (dialogueIndex < activeDialogue.length) {
+        renderCurrentDialogue();
+      } else {
+        dialogueBox.classList.add('hidden');
+        const cb = dialogueCallback;
+        activeDialogue = null;
+        if (cb) cb();
+      }
+    }
+
+    dialogueBox.addEventListener('click', advanceDialogue);
+
+    // ==========================================
+    // ============ WORLD 1: PLATFORMER =========
+    // ==========================================
+
+    class Player {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.w = 16;
+        this.h = 32;
+        this.vx = 0;
+        this.vy = 0;
+        this.onGround = false;
+        this.facing = 1;
+        this.walkFrame = 0;
+        this.isDead = false;
+        this.invincibleTimer = 0;
+        this.trail = [];
+      }
+
+      update(platforms) {
+        if (this.isDead) return;
+
+        if (this.invincibleTimer > 0) {
+          this.invincibleTimer -= 1 / 60;
+          if (this.invincibleTimer < 0) this.invincibleTimer = 0;
+        }
+
+        this.trail.push({
+          x: this.x,
+          y: this.y,
+          facing: this.facing,
+          walkFrame: this.walkFrame,
+          onGround: this.onGround
+        });
+        if (this.trail.length > 48) this.trail.shift();
+
+        const speed = 2.4;
+        const accel = 0.42;
+        const friction = 0.82;
+
+        if (keys.left) {
+          this.vx -= accel;
+          this.facing = -1;
+          this.walkFrame += 0.22;
+        } else if (keys.right) {
+          this.vx += accel;
+          this.facing = 1;
+          this.walkFrame += 0.22;
+        } else {
+          this.vx *= friction;
+          if (Math.abs(this.vx) < 0.1) {
+            this.vx = 0;
+            this.walkFrame = 0;
+          }
+        }
+        this.vx = Math.max(-speed, Math.min(speed, this.vx));
+
+        if (keys.jumpPressed && this.onGround) {
+          this.vy = -5.8;
+          this.onGround = false;
+          sound.playJump();
+          spawnParticles(this.x + this.w / 2, this.y + this.h, 6, ['#ffffff', '#a8e6cf', '#e0f2fe'], 0.6);
+        }
+        keys.jumpPressed = false;
+
+        this.vy += 0.20;
+        if (this.vy > 6.2) this.vy = 6.2;
+
+        this.x += this.vx;
+        this.checkHorizontalCollisions(platforms);
+
+        if (this.x < 0) {
+          this.x = 0;
+          this.vx = 0;
+        }
+
+        this.onGround = false;
+        this.y += this.vy;
+        this.checkVerticalCollisions(platforms);
+
+        if (this.y + this.h >= GROUND_Y) {
+          this.y = GROUND_Y - this.h;
+          this.vy = 0;
+          this.onGround = true;
+        }
+      }
+
+      checkHorizontalCollisions(platforms) {
+        for (const p of platforms) {
+          if (this.intersects(p)) {
+            if (this.vx > 0) {
+              this.x = p.x - this.w;
+              this.vx = 0;
+            } else if (this.vx < 0) {
+              this.x = p.x + p.w;
+              this.vx = 0;
+            }
+          }
+        }
+      }
+
+      checkVerticalCollisions(platforms) {
+        for (const p of platforms) {
+          if (this.intersects(p)) {
+            if (this.vy > 0) {
+              this.y = p.y - this.h;
+              this.vy = 0;
+              this.onGround = true;
+            } else if (this.vy < 0) {
+              this.y = p.y + p.h;
+              this.vy = 0.4;
+            }
+          }
+        }
+      }
+
+      intersects(rect) {
+        return (
+          this.x < rect.x + rect.w &&
+          this.x + this.w > rect.x &&
+          this.y < rect.y + rect.h &&
+          this.y + this.h > rect.y
+        );
+      }
+
+      draw(ctx) {
+        ctx.save();
+        const px = this.x;
+        const py = this.y;
+        const centerX = px + this.w / 2;
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+        ctx.beginPath();
+        ctx.ellipse(centerX, GROUND_Y - 1, 9, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (this.invincibleTimer > 0) {
+          const auraHue = (Date.now() / 3) % 360;
+          ctx.strokeStyle = `hsl(${auraHue}, 100%, 65%)`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(centerX, py + this.h / 2, 21 + Math.sin(Date.now() * 0.01) * 3, 0, Math.PI * 2);
+          ctx.stroke();
+
+          if (Math.random() < 0.35) {
+            spawnParticles(centerX, py + Math.random() * this.h, 1, ['#ff007f', '#ffd32a', '#00f2fe', '#fff'], 0.8);
+          }
+        }
+
+        ctx.strokeStyle = '#111827';
+        ctx.fillStyle = '#111827';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        const legSwing = Math.sin(this.walkFrame) * 6;
+        const armSwing = Math.cos(this.walkFrame) * 5;
+
+        const headRadius = 6.5;
+        const headY = py + headRadius + 1;
+        ctx.beginPath();
+        ctx.arc(centerX, headY, headRadius, 0, Math.PI * 2);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fill();
+        ctx.stroke();
+
+        const mouthY = headY + 2;
+        ctx.fillStyle = '#991b1b';
+        ctx.beginPath();
+        ctx.ellipse(centerX, mouthY, 4.2, 2.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(centerX - 3.5, mouthY - 1);
+        ctx.lineTo(centerX - 2, mouthY + 1.5);
+        ctx.lineTo(centerX, mouthY - 1.5);
+        ctx.lineTo(centerX + 2, mouthY + 1.5);
+        ctx.lineTo(centerX + 3.5, mouthY - 1);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#111827';
+        ctx.beginPath();
+        ctx.arc(centerX + (this.facing > 0 ? 2 : -2), headY - 2, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(centerX + (this.facing > 0 ? 1.5 : -2.5), headY - 2.8, 1, 1);
+
+        ctx.beginPath();
+        ctx.moveTo(centerX, headY + headRadius);
+        ctx.lineTo(centerX, py + 22);
+        ctx.stroke();
+
+        const shoulderY = headY + headRadius + 3;
+        ctx.beginPath();
+        ctx.moveTo(centerX, shoulderY);
+        ctx.lineTo(centerX + (this.facing * armSwing), shoulderY + 8);
+        ctx.moveTo(centerX, shoulderY);
+        ctx.lineTo(centerX - (this.facing * armSwing), shoulderY + 8);
+        ctx.stroke();
+
+        const hipY = py + 22;
+        ctx.beginPath();
+        if (this.onGround) {
+          ctx.moveTo(centerX, hipY);
+          ctx.lineTo(centerX - legSwing, py + this.h);
+          ctx.moveTo(centerX, hipY);
+          ctx.lineTo(centerX + legSwing, py + this.h);
+        } else {
+          ctx.moveTo(centerX, hipY);
+          ctx.lineTo(centerX - 4 * this.facing, py + this.h - 4);
+          ctx.lineTo(centerX - 2 * this.facing, py + this.h);
+          ctx.moveTo(centerX, hipY);
+          ctx.lineTo(centerX + 3 * this.facing, py + this.h - 2);
+        }
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    class Bob {
+      constructor(x, y) {
+        this.startX = x;
+        this.startY = y;
+        this.x = x;
+        this.y = y;
+        this.w = 16;
+        this.h = 32;
+        this.joined = false;
+        this.facing = 1;
+        this.auraTimer = 0;
+        this.walkFrame = 0;
+        this.onGround = true;
+      }
+
+      update(player) {
+        this.auraTimer += 0.08;
+
+        if (!this.joined) {
+          const dx = (player.x + player.w / 2) - (this.x + this.w / 2);
+          const dy = (player.y + player.h / 2) - (this.y + this.h / 2);
+          const canRecruit = player.intersects(this) || (Math.abs(dx) < 28 && Math.abs(dy) < 36);
+
+          if (canRecruit) {
+            this.joined = true;
+            sound.playRecruit();
+            spawnParticles(this.x + this.w / 2, this.y + this.h / 2, 40, ['#00d2d3', '#ffd32a', '#ff9ff3', '#ffffff', '#2ed573'], 2.5);
+            showPartyBanner("★ BOB JOINED THE PARTY! ★");
+            updateHudParty();
+          }
+        } else {
+          if (player.trail && player.trail.length > 16) {
+            const target = player.trail[Math.max(0, player.trail.length - 16)];
+            this.x += (target.x - this.x) * 0.28;
+            this.y += (target.y - this.y) * 0.28;
+            this.facing = target.facing;
+            this.walkFrame = target.walkFrame;
+            this.onGround = target.onGround;
+          }
+        }
+      }
+
+      draw(ctx) {
+        const px = this.x;
+        const py = this.y;
+        const centerX = px + this.w / 2;
+        const centerY = py + this.h / 2;
+
+        ctx.save();
+
+        const pulse = Math.sin(this.auraTimer) * 4;
+        const auraRadius = 24 + pulse;
+
+        const grad = ctx.createRadialGradient(centerX, centerY, 3, centerX, centerY, auraRadius);
+        grad.addColorStop(0, 'rgba(0, 242, 254, 0.7)');
+        grad.addColorStop(0.5, 'rgba(254, 202, 87, 0.45)');
+        grad.addColorStop(1, 'rgba(72, 219, 251, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, auraRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 234, 167, 0.85)';
+        ctx.lineWidth = 1.6;
+        for (let i = 0; i < 8; i++) {
+          const ang = (i * Math.PI / 4) + (this.auraTimer * 0.45);
+          const r1 = 12 + pulse * 0.4;
+          const r2 = 25 + pulse;
+          ctx.beginPath();
+          ctx.moveTo(centerX + Math.cos(ang) * r1, centerY + Math.sin(ang) * r1);
+          ctx.lineTo(centerX + Math.cos(ang) * r2, centerY + Math.sin(ang) * r2);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = 'rgba(13, 17, 23, 0.85)';
+        ctx.fillRect(centerX - 24, py - 18, 48, 12);
+        ctx.strokeStyle = '#00d2d3';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(centerX - 24, py - 18, 48, 12);
+        ctx.fillStyle = '#00d2d3';
+        ctx.font = 'bold 8px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText(this.joined ? "★ BOB ★" : "BOB (Touch)", centerX, py - 9);
+
+        ctx.strokeStyle = '#111827';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+
+        const legSwing = Math.sin(this.walkFrame) * 6;
+        const armSwing = Math.cos(this.walkFrame) * 5;
+
+        const headRadius = 6.5;
+        const headY = py + headRadius + 1;
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath();
+        ctx.arc(centerX, headY, headRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(centerX - 5, headY - 3, 4.5, 3.2);
+        ctx.fillRect(centerX + 0.5, headY - 3, 4.5, 3.2);
+        ctx.fillRect(centerX - 1, headY - 2, 2, 1);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(centerX - 4, headY - 3, 1.5, 1);
+        ctx.fillRect(centerX + 1.5, headY - 3, 1.5, 1);
+
+        ctx.beginPath();
+        ctx.arc(centerX, headY + 1.5, 3, 0.1 * Math.PI, 0.9 * Math.PI, false);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(centerX, headY + headRadius);
+        ctx.lineTo(centerX, py + 22);
+        ctx.stroke();
+
+        const shoulderY = headY + headRadius + 3;
+        ctx.beginPath();
+        ctx.moveTo(centerX, shoulderY);
+        ctx.lineTo(centerX + (this.facing * armSwing), shoulderY + 8);
+        ctx.moveTo(centerX, shoulderY);
+        ctx.lineTo(centerX - (this.facing * armSwing), shoulderY + 8);
+        ctx.stroke();
+
+        const hipY = py + 22;
+        ctx.beginPath();
+        if (this.onGround) {
+          ctx.moveTo(centerX, hipY);
+          ctx.lineTo(centerX - legSwing, py + this.h);
+          ctx.moveTo(centerX, hipY);
+          ctx.lineTo(centerX + legSwing, py + this.h);
+        } else {
+          ctx.moveTo(centerX, hipY);
+          ctx.lineTo(centerX - 4 * this.facing, py + this.h - 4);
+          ctx.lineTo(centerX - 2 * this.facing, py + this.h);
+          ctx.moveTo(centerX, hipY);
+          ctx.lineTo(centerX + 3 * this.facing, py + this.h - 2);
+        }
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    class Billy {
+      constructor(x, y) {
+        this.startX = x;
+        this.startY = y;
+        this.x = x;
+        this.y = y;
+        this.w = 16;
+        this.h = 32;
+        this.joined = false;
+        this.facing = 1;
+        this.wobbleTimer = 0;
+        this.walkFrame = 0;
+        this.onGround = true;
+      }
+
+      update(player) {
+        this.wobbleTimer += 0.14;
+
+        if (!this.joined) {
+          const dx = (player.x + player.w / 2) - (this.x + this.w / 2);
+          const dy = (player.y + player.h / 2) - (this.y + this.h / 2);
+          const canRecruit = player.intersects(this) || (Math.abs(dx) < 28 && Math.abs(dy) < 36);
+
+          if (canRecruit) {
+            this.joined = true;
+            sound.playRecruit();
+            spawnParticles(this.x + this.w / 2, this.y + this.h / 2, 40, ['#ff9ff3', '#feca57', '#54a0ff', '#ffffff', '#1dd1a1'], 2.5);
+            showPartyBanner("★ BILLY JOINED THE PARTY! ★");
+            updateHudParty();
+          }
+        } else {
+          if (player.trail && player.trail.length > 32) {
+            const target = player.trail[Math.max(0, player.trail.length - 32)];
+            this.x += (target.x - this.x) * 0.22;
+            this.y += (target.y - this.y) * 0.22;
+            this.facing = target.facing;
+            this.walkFrame = target.walkFrame;
+            this.onGround = target.onGround;
+          }
+        }
+      }
+
+      draw(ctx) {
+        const px = this.x;
+        const py = this.y;
+        const centerX = px + this.w / 2;
+
+        ctx.save();
+
+        const wobbleX = Math.sin(this.wobbleTimer) * 4.5;
+        const wobbleY = Math.cos(this.wobbleTimer * 1.6) * 2;
+        const wobbleArm = Math.sin(this.wobbleTimer * 2.2) * 8.5;
+
+        ctx.fillStyle = 'rgba(13, 17, 23, 0.85)';
+        ctx.fillRect(centerX - 24, py - 18, 48, 12);
+        ctx.strokeStyle = '#ff9ff3';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(centerX - 24, py - 18, 48, 12);
+        ctx.fillStyle = '#ff9ff3';
+        ctx.font = 'bold 8px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText(this.joined ? "★ BILLY ★" : "BILLY (Wobble)", centerX, py - 9);
+
+        ctx.strokeStyle = '#111827';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        const headRadius = 6.5;
+        const headX = centerX + wobbleX;
+        const headY = py + headRadius + wobbleY;
+
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath();
+        ctx.arc(headX, headY, headRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(headX - 2.5, headY - 1, 2.5, 0, Math.PI * 2);
+        ctx.arc(headX + 2.5, headY - 1, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(headX - 3.5, headY - 1.5, 1.6, 1.6);
+        ctx.fillRect(headX + 2, headY - 2, 1.4, 1.4);
+
+        ctx.beginPath();
+        ctx.arc(headX, headY + 2.2, 3, 0, Math.PI);
+        ctx.stroke();
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillRect(headX - 1.2, headY + 3.2, 2.8, 3.5);
+
+        const spineBaseX = centerX - (wobbleX * 0.5);
+        const spineBaseY = py + 22;
+        ctx.beginPath();
+        ctx.moveTo(headX, headY + headRadius);
+        ctx.quadraticCurveTo(centerX + wobbleX * 1.5, py + 14, spineBaseX, spineBaseY);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(centerX, py + 12);
+        ctx.quadraticCurveTo(centerX - 8, py + 10 + wobbleArm, centerX - 12, py + 16 - wobbleArm);
+        ctx.moveTo(centerX, py + 12);
+        ctx.quadraticCurveTo(centerX + 8, py + 10 - wobbleArm, centerX + 12, py + 16 + wobbleArm);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(spineBaseX, spineBaseY);
+        ctx.quadraticCurveTo(spineBaseX - 5 + wobbleX, py + 26, centerX - 6 + wobbleX, py + this.h);
+        ctx.moveTo(spineBaseX, spineBaseY);
+        ctx.quadraticCurveTo(spineBaseX + 5 - wobbleX, py + 26, centerX + 6 - wobbleX, py + this.h);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    class JordanJohnson {
+      constructor(x, y, patrolLeft, patrolRight) {
+        this.startX = x;
+        this.x = x;
+        this.y = y;
+        this.w = 28;
+        this.h = 44;
+        this.patrolLeft = patrolLeft;
+        this.patrolRight = patrolRight;
+        this.speed = 1.0;
+        this.dir = 1;
+        this.alive = true;
+        this.squishTimer = 0;
+        this.name = "Jordan Johnson";
+        this.flexCounter = 0;
+      }
+
+      update() {
+        if (!this.alive) {
+          if (this.squishTimer > 0) this.squishTimer--;
+          return;
+        }
+
+        this.flexCounter += 0.08;
+        this.x += this.speed * this.dir;
+        if (this.x < this.patrolLeft) {
+          this.x = this.patrolLeft;
+          this.dir = 1;
+        } else if (this.x + this.w > this.patrolRight) {
+          this.x = this.patrolRight - this.w;
+          this.dir = -1;
+        }
+      }
+
+      draw(ctx) {
+        const px = this.x;
+        const py = this.y;
+        const centerX = px + this.w / 2;
+
+        if (!this.alive) {
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(px, GROUND_Y - 8, this.w + 10, 8);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 8px Courier New';
+          ctx.fillText("X_X REKT", px - 4, GROUND_Y - 12);
+          return;
+        }
+
+        ctx.save();
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(centerX, GROUND_Y - 1, 14, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(13, 17, 23, 0.85)';
+        ctx.fillRect(centerX - 38, py - 18, 76, 12);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(centerX - 38, py - 18, 76, 12);
+        
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = 'bold 8px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText("JORDAN JOHNSON", centerX, py - 9);
+
+        ctx.strokeStyle = '#1e293b';
+        ctx.fillStyle = '#e2e8f0';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        const headRadius = 8;
+        const headY = py + headRadius;
+        ctx.beginPath();
+        ctx.arc(centerX, headY, headRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(centerX - 7, headY - 5, 14, 4);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(centerX - 5, headY - 1, 3, 2);
+        ctx.fillRect(centerX + 2, headY - 1, 3, 2);
+        ctx.fillRect(centerX - 4, headY + 4, 8, 2);
+
+        const chestY = headY + headRadius + 2;
+        const waistY = py + 30;
+
+        const shoulderWidth = 14;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(centerX - shoulderWidth, chestY + 2);
+        ctx.lineTo(centerX + shoulderWidth, chestY + 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(centerX - 8, chestY + 2, 16, 9);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(centerX - 8, chestY + 2, 16, 9);
+        
+        ctx.beginPath();
+        ctx.moveTo(centerX, chestY + 2);
+        ctx.lineTo(centerX, chestY + 11);
+        ctx.moveTo(centerX - 8, chestY + 6);
+        ctx.lineTo(centerX + 8, chestY + 6);
+        ctx.stroke();
+
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(centerX, chestY + 11);
+        ctx.lineTo(centerX, waistY);
+        ctx.stroke();
+
+        const flexOffset = Math.sin(this.flexCounter) * 2;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(centerX - shoulderWidth, chestY + 2);
+        ctx.lineTo(centerX - shoulderWidth - 4, chestY + 8);
+        ctx.lineTo(centerX - shoulderWidth - 1, chestY + 1 - flexOffset);
+        ctx.stroke();
+
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.arc(centerX - shoulderWidth - 3, chestY + 7, 4.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(centerX + shoulderWidth, chestY + 2);
+        ctx.lineTo(centerX + shoulderWidth + 4, chestY + 8);
+        ctx.lineTo(centerX + shoulderWidth + 1, chestY + 1 - flexOffset);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(centerX + shoulderWidth + 3, chestY + 7, 4.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        const walkLeg = Math.sin(this.flexCounter * 1.5) * 4 * this.dir;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(centerX, waistY);
+        ctx.lineTo(centerX - 7 + walkLeg, py + this.h);
+        ctx.moveTo(centerX, waistY);
+        ctx.lineTo(centerX + 7 - walkLeg, py + this.h);
+        ctx.stroke();
+
+        ctx.fillStyle = '#b91c1c';
+        ctx.fillRect(centerX - 10 + walkLeg, py + this.h - 3, 7, 3.5);
+        ctx.fillRect(centerX + 4 - walkLeg, py + this.h - 3, 7, 3.5);
+
+        ctx.restore();
+      }
+    }
+
+    class ThePrincipal {
+      constructor(x, y, patrolLeft, patrolRight) {
+        this.x = x;
+        this.y = y;
+        this.w = 20;
+        this.h = 42;
+        this.patrolLeft = patrolLeft;
+        this.patrolRight = patrolRight;
+        this.dir = 1;
+        this.speed = 0.9;
+        this.chasing = false;
+        this.chaseTimer = 0;
+        this.cooldownTimer = 0;
+        this.walkFrame = 0;
+        this.viewDist = 110;
+        this.alive = true;
+        this.squishTimer = 0;
+      }
+
+      update(player) {
+        if (!this.alive) {
+          if (this.squishTimer > 0) this.squishTimer--;
+          return;
+        }
+
+        this.walkFrame += (this.chasing ? 0.35 : 0.15);
+
+        if (this.cooldownTimer > 0) {
+          this.cooldownTimer--;
+        }
+
+        if (this.chasing) {
+          this.chaseTimer--;
+          const targetDir = player.x > this.x ? 1 : -1;
+          this.dir = targetDir;
+          this.x += 1.85 * this.dir;
+
+          if (this.chaseTimer <= 0) {
+            this.chasing = false;
+            this.dir = -this.dir;
+            this.cooldownTimer = 140;
+            showPartyBanner("👔 The Principal lost interest and turned around!");
+          }
+        } else {
+          this.x += this.speed * this.dir;
+          if (this.x < this.patrolLeft) {
+            this.x = this.patrolLeft;
+            this.dir = 1;
+          } else if (this.x + this.w > this.patrolRight) {
+            this.x = this.patrolRight - this.w;
+            this.dir = -1;
+          }
+
+          if (this.cooldownTimer <= 0 && !player.isDead) {
+            const inVerticalRange = (player.y + player.h >= this.y - 12 && player.y <= this.y + this.h + 12);
+            let inViewCone = false;
+
+            if (inVerticalRange) {
+              if (this.dir > 0) {
+                inViewCone = (player.x >= this.x && player.x <= this.x + this.viewDist);
+              } else {
+                inViewCone = (player.x + player.w <= this.x + this.w && player.x + player.w >= this.x + this.w - this.viewDist);
+              }
+            }
+
+            if (inViewCone) {
+              this.chasing = true;
+              this.chaseTimer = 180;
+              sound.playAlert();
+            }
+          }
+        }
+      }
+
+      draw(ctx) {
+        const px = this.x;
+        const py = this.y;
+        const centerX = px + this.w / 2;
+
+        if (!this.alive) {
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(px - 6, GROUND_Y - 8, this.w + 12, 8);
+          ctx.fillStyle = '#ef4444';
+          ctx.font = 'bold 8px Courier New';
+          ctx.fillText("X_X DETENTION CANCELLED", px - 28, GROUND_Y - 14);
+          return;
+        }
+
+        ctx.save();
+
+        const eyeY = py + 8;
+        const coneStartX = (this.dir > 0) ? px + this.w : px;
+        const coneEndX = (this.dir > 0) ? coneStartX + this.viewDist : coneStartX - this.viewDist;
+
+        const coneGrad = ctx.createLinearGradient(coneStartX, eyeY, coneEndX, eyeY);
+        coneGrad.addColorStop(0, this.chasing ? 'rgba(239, 68, 68, 0.45)' : 'rgba(239, 68, 68, 0.28)');
+        coneGrad.addColorStop(1, 'rgba(239, 68, 68, 0.05)');
+
+        ctx.fillStyle = coneGrad;
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.7)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(coneStartX, eyeY);
+        ctx.lineTo(coneEndX, eyeY - 16);
+        ctx.lineTo(coneEndX, py + this.h + 8);
+        ctx.lineTo(coneStartX, eyeY + 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(coneStartX, eyeY);
+        ctx.lineTo(coneEndX, eyeY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+        ctx.beginPath();
+        ctx.ellipse(centerX, GROUND_Y - 1, 10, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(13, 17, 23, 0.9)';
+        ctx.fillRect(centerX - 46, py - 20, 92, 13);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(centerX - 46, py - 20, 92, 13);
+        ctx.fillStyle = '#f87171';
+        ctx.font = 'bold 8px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText("THE PRINCIPAL", centerX, py - 11);
+
+        if (this.chasing) {
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(centerX, py - 28, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 9px Courier New';
+          ctx.fillText("!", centerX, py - 24);
+        }
+
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+
+        const headRadius = 7;
+        const headY = py + headRadius;
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath();
+        ctx.arc(centerX, headY, headRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(centerX - 4 * this.dir, headY - 2, 4, 2);
+        ctx.fillRect(centerX + 1 * this.dir, headY - 2, 4, 2);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(centerX - 3 * this.dir, headY - 2, 1, 1);
+        ctx.fillRect(centerX + 2 * this.dir, headY - 2, 1, 1);
+
+        const suitTopY = headY + headRadius;
+        const suitBottomY = py + 26;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(centerX - 4, suitTopY);
+        ctx.lineTo(centerX + 4, suitTopY);
+        ctx.lineTo(centerX, suitTopY + 7);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.moveTo(centerX - 1.5, suitTopY + 2);
+        ctx.lineTo(centerX + 1.5, suitTopY + 2);
+        ctx.lineTo(centerX + 2, suitTopY + 11);
+        ctx.lineTo(centerX, suitTopY + 13);
+        ctx.lineTo(centerX - 2, suitTopY + 11);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(centerX - 7, suitTopY + 2, 14, 12);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(centerX - 7, suitTopY + 2, 14, 12);
+
+        const legSwing = Math.sin(this.walkFrame) * 5;
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.moveTo(centerX - 7, suitTopY + 3);
+        ctx.lineTo(centerX - 7 - legSwing, suitTopY + 14);
+        ctx.moveTo(centerX + 7, suitTopY + 3);
+        ctx.lineTo(centerX + 7 + legSwing, suitTopY + 14);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(centerX - 3, suitBottomY);
+        ctx.lineTo(centerX - 4 + legSwing, py + this.h);
+        ctx.moveTo(centerX + 3, suitBottomY);
+        ctx.lineTo(centerX + 4 - legSwing, py + this.h);
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(centerX - 6 + legSwing, py + this.h - 3, 5, 3.5);
+        ctx.fillRect(centerX + 2 - legSwing, py + this.h - 3, 5, 3.5);
+
+        ctx.restore();
+      }
+    }
+
+    class PowerupBottle {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.w = 16;
+        this.h = 24;
+        this.collected = false;
+        this.floatTimer = 0;
+      }
+
+      update(player) {
+        if (this.collected) return;
+        this.floatTimer += 0.08;
+
+        const dx = (player.x + player.w / 2) - (this.x + this.w / 2);
+        const dy = (player.y + player.h / 2) - (this.y + this.h / 2);
+        const canCollect = player.intersects(this) || (Math.abs(dx) < 26 && Math.abs(dy) < 34);
+
+        if (canCollect) {
+          this.collected = true;
+          player.invincibleTimer = 7.0;
+          sound.playPowerup();
+          spawnParticles(this.x + this.w / 2, this.y + this.h / 2, 35, ['#f39c12', '#ffd32a', '#ff007f', '#ffffff'], 2.5);
+          showPartyBanner("🍾 YOU HAVE INVINCIBILITY! SMASH THE PRINCIPAL! 🍾");
+        }
+      }
+
+      draw(ctx) {
+        if (this.collected) return;
+        const px = this.x;
+        const floatOffset = Math.sin(this.floatTimer) * 3;
+        const py = this.y + floatOffset;
+
+        ctx.save();
+
+        const auraGrad = ctx.createRadialGradient(px + 8, py + 12, 2, px + 8, py + 12, 16);
+        auraGrad.addColorStop(0, 'rgba(245, 158, 11, 0.55)');
+        auraGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = auraGrad;
+        ctx.beginPath();
+        ctx.arc(px + 8, py + 12, 16, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(px + 6, py, 4, 3);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.fillRect(px + 5, py + 3, 6, 5);
+
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(px + 2, py + 7, 12, 16);
+        ctx.fillStyle = '#ea580c';
+        ctx.fillRect(px + 3, py + 8, 10, 6);
+
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.3;
+        ctx.strokeRect(px + 2, py + 7, 12, 16);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(px + 3, py + 11, 10, 8);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 0.9;
+        ctx.strokeRect(px + 3, py + 11, 10, 8);
+
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 7px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText("H", px + 8, py + 17);
+
+        ctx.restore();
+      }
+    }
+
+    class Desk {
+      constructor(x, y, w = 46, h = 30) {
+        this.x = x;
+        this.y = y;
+        this.w = w;
+        this.h = h;
+      }
+      draw(ctx) {
+        const { x, y, w, h } = this;
+        ctx.save();
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+        ctx.fillRect(x - 2, GROUND_Y - 2, w + 4, 3);
+
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(x, y, w, 6);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(x + 1, y + 1, w - 2, 2);
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(x, y, w, 6);
+
+        const drawerW = 16;
+        const drawerX = x + w - drawerW - 3;
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(drawerX, y + 6, drawerW, h - 6);
+        ctx.strokeRect(drawerX, y + 6, drawerW, h - 6);
+
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(drawerX + 4, y + 11, 8, 2);
+        ctx.fillRect(drawerX + 4, y + 19, 8, 2);
+
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(x + 4, y + 6, 3, h - 6);
+        ctx.fillRect(x + 2, y + h - 2, 7, 2);
+
+        ctx.restore();
+      }
+    }
+
+    class Chair {
+      constructor(x, y, w = 22, h = 32) {
+        this.x = x;
+        this.y = y;
+        this.w = w;
+        this.h = h;
+      }
+      draw(ctx) {
+        const { x, y, w, h } = this;
+        ctx.save();
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+        ctx.fillRect(x - 1, GROUND_Y - 2, w + 2, 3);
+
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fillRect(x + 2, y, 4, 18);
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillRect(x + 2, y + 2, 4, 14);
+
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(x, y + 18, w, 5);
+        ctx.fillStyle = '#93c5fd';
+        ctx.fillRect(x + 1, y + 18, w - 2, 2);
+        ctx.strokeStyle = '#1e3a8a';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(x, y + 18, w, 5);
+
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(x + 2, y + 23, 2, h - 23);
+        ctx.fillRect(x + w - 4, y + 23, 2, h - 23);
+
+        ctx.restore();
+      }
+    }
+
+    class BrickPlatform {
+      constructor(x, y, w, h = 16) {
+        this.x = x;
+        this.y = y;
+        this.w = w;
+        this.h = h;
+      }
+      draw(ctx) {
+        const { x, y, w, h } = this;
+        ctx.save();
+
+        ctx.fillStyle = '#9a3412';
+        ctx.fillRect(x, y, w, h);
+
+        ctx.strokeStyle = '#431407';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(x, y, w, h);
+
+        const brickW = 12;
+        const rowH = 8;
+        const rows = Math.floor(h / rowH);
+        
+        ctx.fillStyle = '#ea580c';
+        for (let r = 0; r < rows; r++) {
+          const offsetY = y + r * rowH;
+          const shift = (r % 2 === 0) ? 0 : brickW / 2;
+          for (let bx = x; bx < x + w; bx += brickW) {
+            ctx.strokeRect(bx + shift, offsetY, brickW, rowH);
+            ctx.fillRect(bx + shift + 1, offsetY + 1, brickW - 2, 1);
+          }
+        }
+
+        ctx.restore();
+      }
+    }
+
+    class FinishGoal {
+      constructor(x, y, level = 1) {
+        this.x = x;
+        this.y = y;
+        this.level = level;
+        this.flagH = 110;
+        this.ballYOffset = 0;
+        this.ballTimer = 0;
+      }
+
+      update() {
+        this.ballTimer += 0.05;
+        this.ballYOffset = Math.sin(this.ballTimer) * 5;
+      }
+
+      draw(ctx, hasRequiredParty = false) {
+        const poleX = this.x;
+        const poleBottom = GROUND_Y;
+        const poleTop = poleBottom - this.flagH;
+
+        ctx.save();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(poleX, poleTop, 4, this.flagH);
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(poleX + 2, poleTop - 2, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        const flagW = 54;
+        const flagH = 36;
+        const flagX = poleX + 4;
+        const flagY = poleTop + 6;
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(flagX, flagY, flagW, 18);
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fillRect(flagX, flagY + 18, flagW, 9);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(flagX, flagY + 27, flagW, 9);
+
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(flagX, flagY, flagW, flagH);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 7px Courier New';
+        ctx.fillText("COLOMBIA", flagX + 8, flagY + 12);
+
+        const ballX = this.x + 88;
+        const ballY = GROUND_Y - 24 + this.ballYOffset;
+        const ballRadius = 14;
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+        const shadowScale = 1 - (this.ballYOffset / 16);
+        ctx.beginPath();
+        ctx.ellipse(ballX, GROUND_Y - 2, 13 * shadowScale, 4.5 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        let ballName = "VERITY";
+        let speechText = '"como se dice im trynna verity"';
+        let baseColor = '#fbbf24';
+        let darkColor = '#d97706';
+
+        if (this.level === 2) {
+          ballName = "FALSITY";
+          speechText = '"como se dice im trynna fuh"';
+          baseColor = '#3b82f6';
+          darkColor = '#1d4ed8';
+          if (!hasRequiredParty) speechText = '"Where is Bob? Bring Bob!"';
+        } else if (this.level === 3) {
+          ballName = "LOVITY";
+          speechText = '"lets go make a baby"';
+          baseColor = '#f472b6';
+          darkColor = '#db2777';
+          if (!hasRequiredParty) speechText = '"Bring Bob and Billy to me!"';
+        }
+
+        const ballGrad = ctx.createRadialGradient(ballX - 4, ballY - 4, 2, ballX, ballY, ballRadius);
+        ballGrad.addColorStop(0, '#ffffff');
+        ballGrad.addColorStop(0.3, baseColor);
+        ballGrad.addColorStop(1, darkColor);
+
+        ctx.fillStyle = ballGrad;
+        ctx.beginPath();
+        ctx.arc(ballX, ballY, ballRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = darkColor;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(ballX - 6, ballY - 4, 3, 4);
+        ctx.fillRect(ballX + 3, ballY - 4, 3, 4);
+        ctx.beginPath();
+        ctx.arc(ballX, ballY + 2, 7, 0.15 * Math.PI, 0.85 * Math.PI, false);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        if (this.level === 3) {
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.arc(ballX - 8, ballY + 3, 2.8, 0, Math.PI * 2);
+          ctx.arc(ballX + 8, ballY + 3, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = 'rgba(13, 17, 23, 0.85)';
+        ctx.fillRect(ballX - 24, ballY - 28, 48, 11);
+        ctx.fillStyle = baseColor;
+        ctx.font = 'bold 7px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText(ballName, ballX, ballY - 20);
+
+        const bubbleW = (this.level === 3 && !hasRequiredParty) ? 172 : 156;
+        const bubbleH = 24;
+        const bubbleX = ballX - (bubbleW / 2);
+        const bubbleY = ballY - 56;
+
+        ctx.fillStyle = hasRequiredParty ? '#ffffff' : '#fef08a';
+        ctx.fillRect(bubbleX, bubbleY, bubbleW, bubbleH);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bubbleX, bubbleY, bubbleW, bubbleH);
+
+        ctx.beginPath();
+        ctx.moveTo(ballX - 4, bubbleY + bubbleH);
+        ctx.lineTo(ballX, bubbleY + bubbleH + 7);
+        ctx.lineTo(ballX + 6, bubbleY + bubbleH);
+        ctx.fillStyle = hasRequiredParty ? '#ffffff' : '#fef08a';
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.stroke();
+
+        ctx.fillStyle = hasRequiredParty ? '#0f172a' : '#b91c1c';
+        ctx.font = 'bold 8px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText(speechText, ballX, bubbleY + 15);
+
+        ctx.restore();
+      }
+    }
+
+    let player;
+    let bob = null;
+    let billy = null;
+    let principal = null;
+    let powerups = [];
+    let finishGoal;
+    let obstacles = [];
+    let enemies = [];
+    let cameraX = 0;
+
+    function updateHudParty() {
+      const hudStatus = document.getElementById('hud-status');
+      const hudParty = document.getElementById('hud-party');
+      if (currentMode === MODE_RPG) {
+        let partyNames = ['ChainsFR'];
+        if (!bobAtAirbnb) partyNames.push('Bob');
+        if (!billyAtAirbnb) partyNames.push('Billy');
+        if (kenjiInParty) partyNames.push('Kenji');
+        if (girlInParty) partyNames.push('Aoi');
+        
+        let statusStr = `Party: ${partyNames.join(' + ')}`;
+        if (bobAtAirbnb) statusStr += " [Bob & Billy @ Airbnb]";
+        hudStatus.textContent = statusStr;
+        hudParty.textContent = `🇯🇵 Quest ${rpgQuest}: ${getRpgQuestTitle()}`;
+        return;
+      }
+      if (currentLevel === 1) {
+        hudStatus.textContent = "Protagonist: ChainsFR";
+        hudParty.textContent = "Objective: Stomp Jordan Johnson!";
+      } else if (currentLevel === 2) {
+        hudStatus.textContent = "Protagonist: ChainsFR";
+        if (bob && bob.joined) hudParty.textContent = "Party: ChainsFR + Bob ★";
+        else hudParty.textContent = "Party: ChainsFR [Need Bob!]";
+      } else if (currentLevel === 3) {
+        hudStatus.textContent = "Protagonist: ChainsFR";
+        const hasBob = bob && bob.joined;
+        const hasBilly = billy && billy.joined;
+        if (hasBob && hasBilly) hudParty.textContent = "Party: ChainsFR + Bob + Billy ★★★";
+        else if (hasBob) hudParty.textContent = "Party: ChainsFR + Bob [Need Billy!]";
+        else if (hasBilly) hudParty.textContent = "Party: ChainsFR + Billy [Need Bob!]";
+        else hudParty.textContent = "Party: Need Bob & Billy!";
+      }
+    }
+
+    function buildLevel(levelNum) {
+      currentLevel = levelNum;
+      player = new Player(30, GROUND_Y - 40);
+      particles = [];
+      bob = null;
+      billy = null;
+      principal = null;
+      powerups = [];
+
+      document.getElementById('hud-level').textContent = `W1-LEVEL ${levelNum}`;
+
+      if (levelNum === 1) {
+        LEVEL_WIDTH = 2500;
+        finishGoal = new FinishGoal(2320, GROUND_Y, 1);
+        updateHudParty();
+
+        obstacles = [
+          new Chair(140, GROUND_Y - 32),
+          new Desk(240, GROUND_Y - 30),
+          new BrickPlatform(340, 175, 48),
+          new BrickPlatform(420, 140, 60),
+          new BrickPlatform(510, 170, 48),
+          new Chair(630, GROUND_Y - 32),
+          new Desk(680, GROUND_Y - 30),
+          new BrickPlatform(780, 160, 84),
+          new BrickPlatform(910, 130, 72),
+          new Chair(935, 130 - 32),
+          new Desk(1080, GROUND_Y - 30),
+          new Chair(1140, GROUND_Y - 32),
+          new Desk(1190, GROUND_Y - 30),
+          new BrickPlatform(1300, 170, 60),
+          new BrickPlatform(1400, 145, 72),
+          new BrickPlatform(1520, 170, 60),
+          new Desk(1415, 145 - 30),
+          new Chair(1680, GROUND_Y - 32),
+          new Desk(1760, GROUND_Y - 30),
+          new BrickPlatform(1870, 165, 84),
+          new Chair(1900, 165 - 32),
+          new Desk(2030, GROUND_Y - 30),
+          new BrickPlatform(2140, 160, 60)
+        ];
+
+        enemies = [
+          new JordanJohnson(700, GROUND_Y - 44, 600, 760),
+          new JordanJohnson(1180, GROUND_Y - 44, 1060, 1260),
+          new JordanJohnson(1780, GROUND_Y - 44, 1710, 1850),
+          new JordanJohnson(2150, GROUND_Y - 44, 2060, 2260)
+        ];
+
+      } else if (levelNum === 2) {
+        LEVEL_WIDTH = 2700;
+        bob = new Bob(980, 110 - 32);
+        finishGoal = new FinishGoal(2500, GROUND_Y, 2);
+        updateHudParty();
+
+        obstacles = [
+          new Desk(160, GROUND_Y - 30),
+          new Chair(220, GROUND_Y - 32),
+          new BrickPlatform(320, 180, 56),
+          new BrickPlatform(420, 150, 60),
+          new Chair(440, 150 - 32),
+          new BrickPlatform(530, 125, 64),
+          new Desk(540, 125 - 30),
+          new Chair(680, GROUND_Y - 32),
+          new Desk(740, GROUND_Y - 30),
+          new BrickPlatform(840, 145, 60),
+          new BrickPlatform(950, 110, 84),
+          new Desk(1080, 140, 46, 26),
+          new Desk(1220, GROUND_Y - 30),
+          new Chair(1280, GROUND_Y - 32),
+          new BrickPlatform(1380, 170, 72),
+          new BrickPlatform(1500, 140, 60),
+          new Chair(1520, 140 - 32),
+          new BrickPlatform(1620, 165, 72),
+          new Desk(1635, 165 - 30),
+          new Desk(1780, GROUND_Y - 30),
+          new Chair(1840, GROUND_Y - 32),
+          new BrickPlatform(1940, 165, 80),
+          new BrickPlatform(2070, 135, 72),
+          new Chair(2095, 135 - 32),
+          new BrickPlatform(2200, 160, 64),
+          new Desk(2320, GROUND_Y - 30)
+        ];
+
+        enemies = [
+          new JordanJohnson(650, GROUND_Y - 44, 580, 780),
+          new JordanJohnson(1260, GROUND_Y - 44, 1180, 1360),
+          new JordanJohnson(1750, GROUND_Y - 44, 1680, 1880),
+          new JordanJohnson(2260, GROUND_Y - 44, 2180, 2420)
+        ];
+
+      } else {
+        LEVEL_WIDTH = 3700;
+        bob = new Bob(1040, 115 - 32);
+        billy = new Billy(2240, 120 - 32);
+        principal = new ThePrincipal(1620, GROUND_Y - 42, 1450, 1920);
+        powerups = [
+          new PowerupBottle(1380, 150 - 24),
+          new PowerupBottle(2660, 140 - 24)
+        ];
+        finishGoal = new FinishGoal(3480, GROUND_Y, 3);
+        updateHudParty();
+
+        obstacles = [
+          new Desk(180, GROUND_Y - 30),
+          new Chair(240, GROUND_Y - 32),
+          new BrickPlatform(340, 175, 60),
+          new BrickPlatform(440, 145, 60),
+          new Chair(460, 145 - 32),
+          new BrickPlatform(550, 120, 60),
+          new Desk(560, 120 - 30),
+          new Chair(700, GROUND_Y - 32),
+          new Desk(760, GROUND_Y - 30),
+
+          new BrickPlatform(880, 155, 60),
+          new BrickPlatform(1000, 115, 84), // Bob is here
+
+          new Desk(1180, GROUND_Y - 30),
+          new Chair(1240, GROUND_Y - 32),
+          new BrickPlatform(1350, 150, 70), // Powerup bottle #1
+
+          new Desk(1480, GROUND_Y - 30),
+          new Desk(1620, GROUND_Y - 30),
+          new Chair(1680, GROUND_Y - 32),
+          new Desk(1760, GROUND_Y - 30),
+          new BrickPlatform(1520, 130, 90),
+          new BrickPlatform(1680, 125, 90),
+
+          new Chair(1920, GROUND_Y - 32),
+          new Desk(1980, GROUND_Y - 30),
+          new BrickPlatform(2080, 160, 60),
+          new BrickPlatform(2200, 120, 84), // Billy is here
+
+          new Chair(2380, GROUND_Y - 32),
+          new Desk(2440, GROUND_Y - 30),
+          new BrickPlatform(2540, 170, 64),
+          new BrickPlatform(2630, 140, 64), // Powerup bottle #2
+          new Desk(2780, GROUND_Y - 30),
+
+          new Chair(2900, GROUND_Y - 32),
+          new Desk(2960, GROUND_Y - 30),
+          new BrickPlatform(3060, 160, 72),
+          new BrickPlatform(3180, 135, 72),
+          new Chair(3205, 135 - 32),
+          new Desk(3320, GROUND_Y - 30)
+        ];
+
+        enemies = [
+          new JordanJohnson(620, GROUND_Y - 44, 550, 720),
+          new JordanJohnson(1200, GROUND_Y - 44, 1120, 1320),
+          new JordanJohnson(2020, GROUND_Y - 44, 1940, 2140),
+          new JordanJohnson(2840, GROUND_Y - 44, 2750, 2950),
+          new JordanJohnson(3240, GROUND_Y - 44, 3150, 3400)
+        ];
+      }
+
+      // Safety guarantee: Remove any Chair or Desk that spawns on/near Bob, Billy, or Powerups
+      const entitiesToProtect = [];
+      if (bob) entitiesToProtect.push(bob);
+      if (billy) entitiesToProtect.push(billy);
+      for (const p of powerups) entitiesToProtect.push(p);
+
+      obstacles = obstacles.filter(obs => {
+        if (obs instanceof Chair || obs instanceof Desk) {
+          for (const ent of entitiesToProtect) {
+            const overlapX = (obs.x < ent.x + ent.w + 24) && (obs.x + obs.w > ent.x - 24);
+            const overlapY = (obs.y < ent.y + ent.h + 24) && (obs.y + obs.h > ent.y - 24);
+            if (overlapX && overlapY) return false;
+          }
+        }
+        return true;
+      });
+    }
+
+    function drawPlatformerBackground(ctx, camX) {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, 200);
+      skyGrad.addColorStop(0, '#2563eb');
+      skyGrad.addColorStop(0.5, '#60a5fa');
+      skyGrad.addColorStop(1, '#bae6fd');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT);
+
+      const sunScreenX = 400 - (camX * 0.05);
+      const sunScreenY = 46;
+
+      const sunGlow = ctx.createRadialGradient(sunScreenX, sunScreenY, 5, sunScreenX, sunScreenY, 32);
+      sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.9)');
+      sunGlow.addColorStop(0.6, 'rgba(253, 224, 71, 0.45)');
+      sunGlow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = sunGlow;
+      ctx.beginPath();
+      ctx.arc(sunScreenX, sunScreenY, 32, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(sunScreenX, sunScreenY, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(sunScreenX - 3, sunScreenY - 3, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(sunScreenX - 10, sunScreenY - 4, 8, 5);
+      ctx.fillRect(sunScreenX + 2, sunScreenY - 4, 8, 5);
+      ctx.fillRect(sunScreenX - 2, sunScreenY - 3, 4, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sunScreenX - 8, sunScreenY - 3, 2, 2);
+      ctx.fillRect(sunScreenX + 4, sunScreenY - 3, 2, 2);
+
+      const cloudOffset = camX * 0.15;
+      for (let cx = 60; cx < LEVEL_WIDTH; cx += 260) {
+        const screenCloudX = cx - cloudOffset;
+        if (screenCloudX > -80 && screenCloudX < V_WIDTH + 80) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.beginPath();
+          ctx.arc(screenCloudX + 16, 47, 12, 0, Math.PI * 2);
+          ctx.arc(screenCloudX + 28, 43, 14, 0, Math.PI * 2);
+          ctx.arc(screenCloudX + 42, 47, 11, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.fillStyle = '#86efac';
+      for (let hx = -100; hx < LEVEL_WIDTH; hx += 180) {
+        const hillX = hx - (camX * 0.35);
+        if (hillX > -200 && hillX < V_WIDTH + 100) {
+          ctx.beginPath();
+          ctx.arc(hillX + 90, GROUND_Y + 70, 110, Math.PI, 0);
+          ctx.fill();
+        }
+      }
+
+      ctx.fillStyle = '#22c55e';
+      for (let hx = -60; hx < LEVEL_WIDTH; hx += 140) {
+        const hillX = hx - (camX * 0.6);
+        if (hillX > -160 && hillX < V_WIDTH + 100) {
+          ctx.beginPath();
+          ctx.arc(hillX + 70, GROUND_Y + 50, 80, Math.PI, 0);
+          ctx.fill();
+        }
+      }
+
+      ctx.fillStyle = '#15803d';
+      ctx.fillRect(0, GROUND_Y, V_WIDTH, 6);
+      ctx.fillStyle = '#16a34a';
+      ctx.fillRect(0, GROUND_Y, V_WIDTH, 3);
+
+      ctx.fillStyle = '#4ade80';
+      for (let i = 0; i < V_WIDTH; i += 7) {
+        const bladeH = (Math.abs(Math.sin((i + camX) * 0.12)) * 3.5) + 1.2;
+        ctx.fillRect(i, GROUND_Y - bladeH, 2, bladeH);
+      }
+
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(0, GROUND_Y + 6, V_WIDTH, V_HEIGHT - (GROUND_Y + 6));
+      ctx.fillStyle = '#5c220f';
+      ctx.fillRect(0, GROUND_Y + 12, V_WIDTH, 4);
+
+      ctx.fillStyle = '#a16207';
+      for (let px = 0; px < V_WIDTH; px += 28) {
+        const seed = (px + Math.floor(camX)) % 48;
+        ctx.fillRect(px + (seed % 16), GROUND_Y + 18 + (seed % 20), 3, 2);
+      }
+    }
+
+    const glowEl = document.getElementById('invincible-glow');
+    const hudInvincible = document.getElementById('hud-invincible');
+
+    function updatePlatformer() {
+      player.update(obstacles);
+
+      if (player.invincibleTimer > 0) {
+        hudInvincible.style.display = 'block';
+        hudInvincible.textContent = `INVINCIBLE: ${player.invincibleTimer.toFixed(1)}s`;
+        glowEl.classList.add('active');
+        if (player.invincibleTimer <= 2.0) glowEl.classList.add('flashing');
+        else glowEl.classList.remove('flashing');
+      } else {
+        hudInvincible.style.display = 'none';
+        glowEl.classList.remove('active', 'flashing');
+      }
+
+      if (bob) bob.update(player);
+      if (billy) billy.update(player);
+
+      for (const p of powerups) p.update(player);
+      finishGoal.update();
+
+      if (principal && principal.alive && !player.isDead) {
+        principal.update(player);
+
+        if (player.intersects(principal)) {
+          if (player.invincibleTimer > 0) {
+            principal.alive = false;
+            principal.chasing = false;
+            principal.squishTimer = 60;
+            player.vy = -6.0;
+            sound.playStomp();
+            spawnParticles(principal.x + 10, principal.y + 15, 45, ['#ff007f', '#ffd32a', '#1e293b', '#ffffff', '#dc2626'], 3.2);
+            showPartyBanner("💥 YOU DEFEATED THE PRINCIPAL! 💥");
+          } else {
+            document.getElementById('gameover-msg').textContent = "The Principal caught you and gave you detention!";
+            triggerGameOver();
+            return;
+          }
+        }
+      }
+
+      for (const enemy of enemies) {
+        enemy.update();
+
+        if (enemy.alive && !player.isDead) {
+          if (player.intersects(enemy)) {
+            const playerBottom = player.y + player.h;
+            const isFallingOrAtPeak = player.vy >= -1;
+            const isAboveWaist = playerBottom <= enemy.y + 24;
+
+            if (player.invincibleTimer > 0) {
+              enemy.alive = false;
+              enemy.squishTimer = 40;
+              sound.playStomp();
+              spawnParticles(enemy.x + enemy.w / 2, enemy.y + 10, 30, ['#ffd32a', '#ff3838', '#00f2fe', '#fff'], 2.5);
+            } else if (isFallingOrAtPeak && isAboveWaist) {
+              enemy.alive = false;
+              enemy.squishTimer = 40;
+              player.y = enemy.y - player.h;
+              player.vy = -6.0;
+              sound.playStomp();
+              spawnParticles(enemy.x + enemy.w / 2, enemy.y + 10, 25, ['#ffd32a', '#ff3838', '#ffffff', '#2ed573'], 2.2);
+            } else {
+              document.getElementById('gameover-msg').textContent = "Jordan Johnson flexed too hard on you!";
+              triggerGameOver();
+              return;
+            }
+          }
+        }
+      }
+
+      if (!player.isDead && player.x + player.w >= finishGoal.x + 20) {
+        if (currentLevel === 1) {
+          triggerVictory();
+          return;
+        } else if (currentLevel === 2) {
+          if (bob && bob.joined) {
+            triggerVictory();
+            return;
+          } else {
+            player.x = finishGoal.x - player.w - 8;
+            player.vx = -2.5;
+            showPartyBanner("⚠ YOU NEED BOB TO PASS! GO FIND BOB! ⚠");
+          }
+        } else if (currentLevel === 3) {
+          const hasBob = bob && bob.joined;
+          const hasBilly = billy && billy.joined;
+          if (hasBob && hasBilly) {
+            triggerVictory();
+            return;
+          } else {
+            player.x = finishGoal.x - player.w - 8;
+            player.vx = -2.5;
+            showPartyBanner("⚠ LOVITY REQUIRES BOTH BOB AND BILLY! ⚠");
+          }
+        }
+      }
+
+      const targetCamX = player.x - V_WIDTH * 0.35;
+      cameraX += (targetCamX - cameraX) * 0.12;
+      cameraX = Math.max(0, Math.min(LEVEL_WIDTH - V_WIDTH, cameraX));
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.gravity;
+        p.life -= p.decay;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    function renderPlatformer() {
+      drawPlatformerBackground(ctx, cameraX);
+
+      ctx.save();
+      ctx.translate(-Math.round(cameraX), 0);
+
+      for (const obs of obstacles) obs.draw(ctx);
+      for (const p of powerups) p.draw(ctx);
+      for (const enemy of enemies) enemy.draw(ctx);
+      if (principal) principal.draw(ctx);
+      if (bob) bob.draw(ctx);
+      if (billy) billy.draw(ctx);
+
+      let hasReq = true;
+      if (currentLevel === 2) hasReq = (bob && bob.joined);
+      if (currentLevel === 3) hasReq = (bob && bob.joined && billy && billy.joined);
+      finishGoal.draw(ctx, hasReq);
+
+      if (!player.isDead) player.draw(ctx);
+
+      for (const p of particles) {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1.0;
+
+      ctx.restore();
+    }
+
+    // ==========================================
+    // ======== WORLD 2: TOP-DOWN JAPAN RPG =====
+    // ==========================================
+
+    const RPG_MAP_W = 1200;
+    const RPG_MAP_H = 800;
+
+    let rpgPlayer = {
+      x: 360,
+      y: 420,
+      w: 16,
+      h: 24,
+      speed: 3.0,
+      facing: 'down',
+      walkFrame: 0,
+      isFat: false,
+      isDrunk: false,
+      drunkTimer: 0,
+      trail: []
+    };
+
+    let currentRoom = 'STREET'; // 'STREET', 'AIRBNB', 'OSAKA_FOOD', 'CLUB', 'LOUNGE', 'HOTEL'
+    let bobAtAirbnb = false;
+    let billyAtAirbnb = false;
+    let kenjiInParty = false;
+    let girlInParty = false;
+
+    let followerPositions = {
+      bob: { x: 200, y: 520, facing: 'up', walkFrame: 0 },
+      billy: { x: 180, y: 520, facing: 'up', walkFrame: 0, wobble: 0 },
+      kenji: { x: 200, y: 520, facing: 'up', walkFrame: 0 },
+      girl: { x: 180, y: 520, facing: 'up', walkFrame: 0 }
+    };
+
+    function getActiveFollowers() {
+      const followers = [];
+      if (!bobAtAirbnb) followers.push('bob');
+      if (!billyAtAirbnb) followers.push('billy');
+      if (kenjiInParty) followers.push('kenji');
+      if (girlInParty) followers.push('girl');
+      return followers;
+    }
+
+    // RPG Quests State: 1 to 7
+    let rpgQuest = 1;
+    let minigameActive = null; // 'eating' or 'darts'
+
+    // Minigame 1: Eating Timing Bar
+    let eatBarPos = 0;
+    let eatBarDir = 1;
+    let eatSuccessCount = 0;
+
+    // Minigame 2: Darts Up/Down Target
+    let dartAimY = 135;
+    let dartThrowing = false;
+    let dartX = 0;
+    let dartY = 0;
+    let dartHits = 0;
+
+    function getRpgQuestTitle() {
+      switch(rpgQuest) {
+        case 1: return "Go inside Osaka Night Food stall & eat!";
+        case 2: return "Go inside Airbnb & chill with Bob & Billy.";
+        case 3: return "Go to Club Tokyo & drink at the bar!";
+        case 4: return "Enter Boys Lounge & play Darts with Aoi!";
+        case 5: return "Check into the Love Hotel with Aoi!";
+        case 6: return "Walk home through the dark alleyway.";
+        case 7: return "Return inside your Airbnb to celebrate!";
+        default: return "World 2 Complete!";
+      }
+    }
+
+    // Map Locations & Buildings
+    const rpgLocs = {
+      osakaFood: { x: 180, y: 140, w: 140, h: 80, doorX: 250, doorY: 220, roomId: 'OSAKA_FOOD', label: "OSAKA NIGHT FOOD 🍜", icon: "🏮" },
+      airbnb:    { x: 160, y: 620, w: 120, h: 90, doorX: 220, doorY: 710, roomId: 'AIRBNB', label: "AIRBNB APARTMENT 🛋️", icon: "🏠" },
+      club:      { x: 880, y: 140, w: 140, h: 90, doorX: 950, doorY: 230, roomId: 'CLUB', label: "CLUB TOKYO 🪩", icon: "🍸" },
+      lounge:    { x: 920, y: 580, w: 150, h: 100, doorX: 995, doorY: 680, roomId: 'LOUNGE', label: "BOYS LOUNGE & DARTS 🎯", icon: "✨" },
+      hotel:     { x: 560, y: 260, w: 130, h: 85, doorX: 625, doorY: 345, roomId: 'HOTEL', label: "LOVE HOTEL 🏩", icon: "🏩" },
+      alley:     { x: 440, y: 580, w: 100, h: 70, label: "DARK ALLEY 🌙", icon: "⚠️" }
+    };
+
+    function startWorld2() {
+      sound.init();
+      currentMode = MODE_RPG;
+      gameState = STATE_PLAYING;
+      currentRoom = 'STREET';
+      rpgQuest = 1;
+      rpgPlayer.x = 220;
+      rpgPlayer.y = 520;
+      rpgPlayer.facing = 'up';
+      rpgPlayer.isFat = false;
+      rpgPlayer.isDrunk = false;
+      rpgPlayer.trail = [];
+      minigameActive = null;
+
+      bobAtAirbnb = false;
+      billyAtAirbnb = false;
+      kenjiInParty = false;
+      girlInParty = false;
+
+      followerPositions = {
+        bob: { x: 200, y: 520, facing: 'up', walkFrame: 0 },
+        billy: { x: 180, y: 520, facing: 'up', walkFrame: 0, wobble: 0 },
+        kenji: { x: 200, y: 520, facing: 'up', walkFrame: 0 },
+        girl: { x: 180, y: 520, facing: 'up', walkFrame: 0 }
+      };
+
+      document.getElementById('hud-level').textContent = "WORLD 2: JAPAN RPG 🇯🇵";
+      updateHudParty();
+
+      titleScreen.classList.add('hidden');
+      gameoverScreen.classList.add('hidden');
+      victoryScreen.classList.add('hidden');
+      partyBanner.classList.add('hidden');
+      glowEl.classList.remove('active', 'flashing');
+      hudInvincible.style.display = 'none';
+
+      playDialogue([
+        { speaker: "Narrator", icon: "✈️", text: "Welcome to Japan! ChainsFR, Bob, and Billy have touched down in Osaka for the ultimate boys trip!" },
+        { speaker: "ChainsFR", icon: "👹", text: "Bro I am STARVING! Let's head inside Osaka Night Food and pig out!" },
+        { speaker: "Bob", icon: "😎", text: "I smell sizzling takoyaki from here. Walk up to the door and press SPACE to enter!" }
+      ], () => {
+        showPartyBanner("📍 QUEST 1: Enter Osaka Night Food stall & eat!");
+      });
+    }
+
+    function enterRoom(roomId) {
+      sound.playJump();
+      currentRoom = roomId;
+      rpgPlayer.x = 232;
+      rpgPlayer.y = 216;
+      rpgPlayer.facing = 'up';
+      rpgPlayer.trail = [];
+
+      const followers = getActiveFollowers();
+      followers.forEach((f, idx) => {
+        followerPositions[f].x = 232;
+        followerPositions[f].y = 216 + (idx + 1) * 16;
+        followerPositions[f].facing = 'up';
+      });
+
+      if (roomId === 'AIRBNB') {
+        showPartyBanner("🏠 Inside Airbnb Apartment");
+        if (rpgQuest === 2 && !bobAtAirbnb) {
+          setTimeout(() => {
+            playDialogue([
+              { speaker: "ChainsFR", icon: "🛋️", text: "Man, I am so stuffed! That Osaka food was legendary." },
+              { speaker: "Billy", icon: "🤪", text: "Wobble wobble... I'm crashing on this tatami mat! Time for Japanese TV!" },
+              { speaker: "Bob", icon: "😎", text: "ChainsFR, my stomach is in a food coma. Billy and I are staying right here at the Airbnb to chill!" },
+              { speaker: "Bob", icon: "😎", text: "You go hit the nightlife at Club Tokyo without us! We'll hold down the fort." },
+              { speaker: "ChainsFR", icon: "👹", text: "Haha alright boys! Enjoy the couch, I'm heading out to party!" }
+            ], () => {
+              bobAtAirbnb = true;
+              billyAtAirbnb = true;
+              rpgQuest = 3;
+              updateHudParty();
+              showPartyBanner("📍 QUEST 3: Head to Club Tokyo and get drunk!");
+            });
+          }, 350);
+        }
+      } else if (roomId === 'OSAKA_FOOD') {
+        showPartyBanner("🍜 Inside Osaka Night Food Stall");
+      } else if (roomId === 'CLUB') {
+        showPartyBanner("🪩 Inside Club Tokyo - Neon & Beats!");
+      } else if (roomId === 'LOUNGE') {
+        showPartyBanner("🎯 Inside Boys Lounge & Darts");
+      } else if (roomId === 'HOTEL') {
+        showPartyBanner("🏩 Inside Love Hotel Suite");
+      }
+    }
+
+    function exitRoom() {
+      sound.playJump();
+      const prevRoom = currentRoom;
+      currentRoom = 'STREET';
+
+      let doorX = 220, doorY = 520;
+      if (prevRoom === 'OSAKA_FOOD') { doorX = rpgLocs.osakaFood.doorX; doorY = rpgLocs.osakaFood.doorY + 20; }
+      else if (prevRoom === 'AIRBNB') { doorX = rpgLocs.airbnb.doorX; doorY = rpgLocs.airbnb.doorY + 20; }
+      else if (prevRoom === 'CLUB') { doorX = rpgLocs.club.doorX; doorY = rpgLocs.club.doorY + 20; }
+      else if (prevRoom === 'LOUNGE') { doorX = rpgLocs.lounge.doorX; doorY = rpgLocs.lounge.doorY + 20; }
+      else if (prevRoom === 'HOTEL') { doorX = rpgLocs.hotel.doorX; doorY = rpgLocs.hotel.doorY + 20; }
+
+      rpgPlayer.x = doorX;
+      rpgPlayer.y = doorY;
+      rpgPlayer.facing = 'down';
+      rpgPlayer.trail = [];
+
+      const followers = getActiveFollowers();
+      followers.forEach((f, idx) => {
+        followerPositions[f].x = doorX;
+        followerPositions[f].y = doorY - (idx + 1) * 16;
+        followerPositions[f].facing = 'down';
+      });
+
+      showPartyBanner(`📍 ${getRpgQuestTitle()}`);
+    }
+
+    function updateRPG() {
+      // If dialogue or minigame is active, pause character movement
+      if (activeDialogue) return;
+
+      if (minigameActive === 'eating') {
+        updateEatingMinigame();
+        return;
+      }
+      if (minigameActive === 'darts') {
+        updateDartsMinigame();
+        return;
+      }
+
+      // 4/8-direction Movement
+      let dx = 0;
+      let dy = 0;
+      if (keys.left) { dx -= 1; rpgPlayer.facing = 'left'; }
+      if (keys.right) { dx += 1; rpgPlayer.facing = 'right'; }
+      if (keys.up) { dy -= 1; rpgPlayer.facing = 'up'; }
+      if (keys.down) { dy += 1; rpgPlayer.facing = 'down'; }
+
+      if (dx !== 0 || dy !== 0) {
+        const length = Math.hypot(dx, dy);
+        rpgPlayer.x += (dx / length) * rpgPlayer.speed;
+        rpgPlayer.y += (dy / length) * rpgPlayer.speed;
+        rpgPlayer.walkFrame += 0.2;
+
+        rpgPlayer.trail.push({ x: rpgPlayer.x, y: rpgPlayer.y, facing: rpgPlayer.facing });
+        if (rpgPlayer.trail.length > 50) rpgPlayer.trail.shift();
+      }
+
+      // Bounds Clamping & Room Exit Checks
+      if (currentRoom === 'STREET') {
+        rpgPlayer.x = Math.max(30, Math.min(RPG_MAP_W - 40, rpgPlayer.x));
+        rpgPlayer.y = Math.max(40, Math.min(RPG_MAP_H - 40, rpgPlayer.y));
+      } else {
+        // Room interior boundaries (walls around perimeter)
+        rpgPlayer.x = Math.max(36, Math.min(V_WIDTH - 44, rpgPlayer.x));
+        rpgPlayer.y = Math.max(62, Math.min(V_HEIGHT - 28, rpgPlayer.y));
+
+        // Check if player walks onto exit door mat at bottom center: x: 210..270, y >= 238
+        if (rpgPlayer.y >= 238 && rpgPlayer.x >= 210 && rpgPlayer.x <= 270) {
+          exitRoom();
+          return;
+        }
+      }
+
+      // Update Active Followers Along Trail
+      const followers = getActiveFollowers();
+      followers.forEach((fKey, idx) => {
+        const delay = 12 * (idx + 1);
+        if (rpgPlayer.trail.length > delay) {
+          const tPoint = rpgPlayer.trail[Math.max(0, rpgPlayer.trail.length - 1 - delay)];
+          const fObj = followerPositions[fKey];
+          fObj.x += (tPoint.x - fObj.x) * 0.25;
+          fObj.y += (tPoint.y - fObj.y) * 0.25;
+          fObj.facing = tPoint.facing;
+          fObj.walkFrame = (fObj.walkFrame || 0) + 0.15;
+          if (fKey === 'billy') fObj.wobble = (fObj.wobble || 0) + 0.15;
+        }
+      });
+
+      // Check Proximity Interactions
+      checkRpgInteractions();
+    }
+
+    function checkRpgInteractions() {
+      const px = rpgPlayer.x + rpgPlayer.w / 2;
+      const py = rpgPlayer.y + rpgPlayer.h / 2;
+
+      // 1. OUTSIDE ON STREET
+      if (currentRoom === 'STREET') {
+        // Check building doors
+        for (const [key, b] of Object.entries(rpgLocs)) {
+          if (!b.roomId) continue;
+          const dist = Math.hypot(px - b.doorX, py - b.doorY);
+          if (dist < 38) {
+            showPartyBanner(`Press SPACE to enter ${b.label}!`);
+            if (keys.spacePressed) {
+              keys.spacePressed = false;
+              enterRoom(b.roomId);
+              return;
+            }
+          }
+        }
+
+        // Quest 6: Alleyway Robbery Encounter
+        if (rpgQuest === 6) {
+          const dist = Math.hypot(px - (rpgLocs.alley.x + 50), py - (rpgLocs.alley.y + 35));
+          if (dist < 60) {
+            sound.playAlert();
+            playDialogue([
+              { speaker: "Flamboyant Robber", icon: "💅", text: "HOLD IT RIGHT THERE, HONEY! 💅 Don't take another step in those shoes!" },
+              { speaker: "ChainsFR", icon: "👹", text: "Wait, what?! Who are you?!" },
+              { speaker: "Flamboyant Robber", icon: "✨", text: "I am robbing you, darling! Hand over all your yen and that designer wallet, cutie! Don't make me break an acrylic nail! Oh, and miss girl, that purse is STUNNING, but it's mine now! Toodles! ✨" },
+              { speaker: "Kenji", icon: "😲", text: "Bro, he just snatched your wallet with immaculate flair..." },
+              { speaker: "Aoi", icon: "💅", text: "He stole my yen but called my purse stunning! I don't know whether to scream or say thank you!" },
+              { speaker: "ChainsFR", icon: "😂", text: "Well... we just got robbed by the most stylish criminal in Japan. Let's just hurry back inside the Airbnb to Bob and Billy!" }
+            ], () => {
+              rpgQuest = 7;
+              updateHudParty();
+              showPartyBanner("📍 FINAL QUEST: Return inside your Airbnb!");
+            });
+          }
+        }
+        return;
+      }
+
+      // 2. INSIDE ROOMS
+      // Exit door check
+      if (py >= 225 && px >= 195 && px <= 285) {
+        showPartyBanner("Press SPACE to exit to street!");
+        if (keys.spacePressed) {
+          keys.spacePressed = false;
+          exitRoom();
+          return;
+        }
+      }
+
+      // Room-specific interactions
+      if (currentRoom === 'OSAKA_FOOD') {
+        if (py < 135 && px >= 140 && px <= 340) {
+          if (rpgQuest === 1) {
+            showPartyBanner("Press SPACE to order takoyaki & eat!");
+            if (keys.spacePressed) {
+              keys.spacePressed = false;
+              playDialogue([
+                { speaker: "Chef Taro", icon: "👨‍🍳", text: "Irasshaimase! Welcome to Osaka! Ready to devour the crispiest takoyaki and hot ramen in Japan?" },
+                { speaker: "ChainsFR", icon: "🍜", text: "Serve it up, Chef! I'm starving!" }
+              ], () => {
+                startEatingMinigame();
+              });
+            }
+          } else {
+            showPartyBanner("Press SPACE to chat with Chef Taro");
+            if (keys.spacePressed) {
+              keys.spacePressed = false;
+              playDialogue([
+                { speaker: "Chef Taro", icon: "👨‍🍳", text: "Come back anytime, friends! Osaka street food will always keep you energized!" }
+              ]);
+            }
+          }
+        }
+      }
+
+      else if (currentRoom === 'AIRBNB') {
+        // Talk to Bob on couch
+        const distBob = Math.hypot(px - 328, py - 95);
+        // Talk to Billy on tatami
+        const distBilly = Math.hypot(px - 75, py - 170);
+
+        if (rpgQuest === 7 && (distBob < 55 || distBilly < 55)) {
+          showPartyBanner("Press SPACE to celebrate with Bob & Billy!");
+          if (keys.spacePressed) {
+            keys.spacePressed = false;
+            playDialogue([
+              { speaker: "Bob", icon: "😎", text: "ChainsFR! You're back! And you brought Kenji and Aoi?!" },
+              { speaker: "Billy", icon: "🤪", text: "Wobble wobble!! We watched 14 anime episodes and ate all the shrimp crackers!" },
+              { speaker: "ChainsFR", icon: "👹", text: "Guys, meet Kenji and Aoi! We drank 6 sake bombs, scored 3 bullseyes at darts, visited a love hotel, and got robbed by the most fabulous robber in Osaka!" },
+              { speaker: "Kenji", icon: "🕺", text: "ChainsFR is the coolest guy in Osaka! Best boys trip ever!" },
+              { speaker: "Aoi", icon: "🎀", text: "You boys are hilarious! Best night in Japan ever!" },
+              { speaker: "Bob", icon: "😎", text: "Como se dice... WORLD 2 COMPLETE!!" }
+            ], () => {
+              triggerWorld2Victory();
+            });
+          }
+        } else if (distBob < 45) {
+          showPartyBanner("Press SPACE to chat with Bob");
+          if (keys.spacePressed) {
+            keys.spacePressed = false;
+            playDialogue([
+              { speaker: "Bob", icon: "😎", text: "Chillin' hard on this Airbnb sofa. Don't worry about us, go have fun out there!" }
+            ]);
+          }
+        } else if (distBilly < 45) {
+          showPartyBanner("Press SPACE to chat with Billy");
+          if (keys.spacePressed) {
+            keys.spacePressed = false;
+            playDialogue([
+              { speaker: "Billy", icon: "🤪", text: "Wobble wobble! Look at this Japanese TV commercial! A dancing ramen bowl! I'm staying right here!" }
+            ]);
+          }
+        }
+      }
+
+      else if (currentRoom === 'CLUB') {
+        if (px >= 320 && py <= 165) {
+          if (rpgQuest === 3) {
+            showPartyBanner("Press SPACE to drink sake shots with Kenji!");
+            if (keys.spacePressed) {
+              keys.spacePressed = false;
+              sound.playPowerup();
+              rpgPlayer.isDrunk = true;
+              playDialogue([
+                { speaker: "DJ / Bartender", icon: "🎧", text: "WELCOME TO CLUB TOKYO! Sake shots for the party boy on the house!" },
+                { speaker: "ChainsFR", icon: "🥴", text: "WHOOOO! I just downed 6 sake bombs! The whole dance floor is spinning!" },
+                { speaker: "Kenji", icon: "🕺", text: "YOOOO! You downed that like water! You're an absolute legend, man!" },
+                { speaker: "ChainsFR", icon: "👹", text: "Haha thanks bro! Where is the afterparty at?!" },
+                { speaker: "Kenji", icon: "✨", text: "I'm Kenji! I know an underground lounge with lots of boys and a cute girl who loves darts! I'm joining your party, let's roll!" }
+              ], () => {
+                kenjiInParty = true;
+                rpgQuest = 4;
+                updateHudParty();
+                showPartyBanner("📍 QUEST 4: Go to the Boys Lounge & play Darts with the girl!");
+              });
+            }
+          } else {
+            showPartyBanner("Press SPACE to talk to the Bartender");
+            if (keys.spacePressed) {
+              keys.spacePressed = false;
+              playDialogue([
+                { speaker: "DJ / Bartender", icon: "🎧", text: "Enjoy the beats and the sake, party legends!" }
+              ]);
+            }
+          }
+        }
+      }
+
+      else if (currentRoom === 'LOUNGE') {
+        const distGirl = Math.hypot(px - 343, py - 120);
+        if (distGirl < 50) {
+          if (rpgQuest === 4) {
+            showPartyBanner("Press SPACE to talk to Aoi & play Darts!");
+            if (keys.spacePressed) {
+              keys.spacePressed = false;
+              playDialogue([
+                { speaker: "Kenji", icon: "🕺", text: "Hey Aoi! Brought a friend who thinks he's got sharp aim." },
+                { speaker: "Aoi", icon: "🎀", text: "Oh really? Hey cutie! Bet you can't hit 3 bullseyes on my board!" },
+                { speaker: "ChainsFR", icon: "🎯", text: "Watch this. Hand me the darts!" }
+              ], () => {
+                startDartsMinigame();
+              });
+            }
+          } else {
+            showPartyBanner("Press SPACE to chat with Aoi");
+            if (keys.spacePressed) {
+              keys.spacePressed = false;
+              playDialogue([
+                { speaker: "Aoi", icon: "🎀", text: "You're my dart hero, ChainsFR!" }
+              ]);
+            }
+          }
+        } else if (px <= 160 && py <= 180) {
+          showPartyBanner("Press SPACE to chat with Lounge Boys");
+          if (keys.spacePressed) {
+            keys.spacePressed = false;
+            playDialogue([
+              { speaker: "Ren", icon: "✨", text: "Kanpai! Osaka nightlife has the coolest vibes in the world." }
+            ]);
+          }
+        }
+      }
+
+      else if (currentRoom === 'HOTEL') {
+        if (py <= 160 && px >= 180 && px <= 300) {
+          if (rpgQuest === 5) {
+            showPartyBanner("Press SPACE to check in with Aoi at the heart suite!");
+            if (keys.spacePressed) {
+              keys.spacePressed = false;
+              sound.playWin();
+              playDialogue([
+                { speaker: "Aoi", icon: "🏩", text: "This room is so romantic! You're really sweet, ChainsFR." },
+                { speaker: "Narrator", icon: "❤️", text: "A romantic neon night in Osaka passes by in sweet luxury..." },
+                { speaker: "ChainsFR", icon: "👹", text: "The next morning... Time to walk back home to the Airbnb to check on Bob and Billy." },
+                { speaker: "Aoi", icon: "🎀", text: "I'll walk back with you, handsome!" }
+              ], () => {
+                rpgQuest = 6;
+                updateHudParty();
+                showPartyBanner("📍 QUEST 6: Walk home through the dark alleyway.");
+              });
+            }
+          } else {
+            showPartyBanner("Press SPACE to admire the romantic suite");
+            if (keys.spacePressed) {
+              keys.spacePressed = false;
+              playDialogue([
+                { speaker: "ChainsFR", icon: "❤️", text: "What an unforgettable night in Japan." }
+              ]);
+            }
+          }
+        }
+      }
+    }
+
+    // Minigame 1: Eating Timing Bar
+    function startEatingMinigame() {
+      minigameActive = 'eating';
+      eatBarPos = 0;
+      eatBarDir = 1;
+      eatSuccessCount = 0;
+    }
+
+    function updateEatingMinigame() {
+      eatBarPos += 0.016 * eatBarDir;
+      if (eatBarPos > 1) { eatBarPos = 1; eatBarDir = -1; }
+      if (eatBarPos < 0) { eatBarPos = 0; eatBarDir = 1; }
+
+      if (keys.spacePressed) {
+        keys.spacePressed = false;
+        // Green zone is between 0.40 and 0.60
+        if (eatBarPos >= 0.40 && eatBarPos <= 0.60) {
+          sound.playChomp();
+          eatSuccessCount++;
+          spawnParticles(V_WIDTH / 2, V_HEIGHT / 2, 20, ['#f59e0b', '#ef4444', '#10b981'], 2);
+          showPartyBanner(`😋 CHOMP! Delicious bite! (${eatSuccessCount}/3)`);
+
+          if (eatSuccessCount >= 3) {
+            minigameActive = null;
+            rpgPlayer.isFat = true;
+            rpgQuest = 2;
+            updateHudParty();
+            playDialogue([
+              { speaker: "ChainsFR", icon: "🍜", text: "BURRRRP! That was the most insane night food in Osaka! My stomach is huge!" },
+              { speaker: "Bob", icon: "😎", text: "You look so fat right now, ChainsFR. Let's head back to the Airbnb and chill." }
+            ], () => {
+              showPartyBanner("📍 QUEST 2: Walk back inside your Airbnb to chill!");
+            });
+          }
+        } else {
+          sound.playHurt();
+          showPartyBanner("Missed the timing! Tap SPACE when in the GREEN!");
+        }
+      }
+    }
+
+    // Minigame 2: Darts with Girl
+    function startDartsMinigame() {
+      minigameActive = 'darts';
+      dartAimY = 135;
+      dartThrowing = false;
+      dartHits = 0;
+    }
+
+    function updateDartsMinigame() {
+      if (!dartThrowing) {
+        // Aim with Up and Down arrows
+        if (keys.up) dartAimY -= 2.5;
+        if (keys.down) dartAimY += 2.5;
+        dartAimY = Math.max(70, Math.min(200, dartAimY));
+
+        if (keys.spacePressed) {
+          keys.spacePressed = false;
+          dartThrowing = true;
+          dartX = 120;
+          dartY = dartAimY;
+        }
+      } else {
+        // Dart flies towards the target board on the right
+        dartX += 14;
+        if (dartX >= 350) {
+          sound.playDartHit();
+          dartHits++;
+          spawnParticles(350, dartY, 20, ['#ef4444', '#10b981', '#f59e0b', '#fff'], 2);
+          dartThrowing = false;
+          showPartyBanner(`🎯 BULLSEYE! Throw scored! (${dartHits}/3)`);
+
+          if (dartHits >= 3) {
+            minigameActive = null;
+            girlInParty = true;
+            rpgQuest = 5;
+            updateHudParty();
+            playDialogue([
+              { speaker: "Aoi", icon: "🎀", text: "WOW! Triple bullseye?! You're actually incredible at darts!" },
+              { speaker: "Aoi", icon: "✨", text: "I'm Aoi! You're so cute and talented, I'm joining your crew!" },
+              { speaker: "Kenji", icon: "😎", text: "Told you my boy ChainsFR was a legend!" },
+              { speaker: "Aoi", icon: "🏩", text: "Let's head over to the Love Hotel together, handsome!" }
+            ], () => {
+              showPartyBanner("📍 QUEST 5: Walk together to the Love Hotel!");
+            });
+          }
+        }
+      }
+    }
+
+    function renderRPG() {
+      if (currentRoom === 'STREET') {
+        renderStreet();
+      } else {
+        renderRoomInterior(currentRoom);
+      }
+
+      // Render Minigame Overlays if active
+      if (minigameActive === 'eating') {
+        renderEatingMinigame(ctx);
+      } else if (minigameActive === 'darts') {
+        renderDartsMinigame(ctx);
+      }
+    }
+
+    function renderStreet() {
+      const camX = Math.max(0, Math.min(RPG_MAP_W - V_WIDTH, rpgPlayer.x - V_WIDTH / 2));
+      const camY = Math.max(0, Math.min(RPG_MAP_H - V_HEIGHT, rpgPlayer.y - V_HEIGHT / 2));
+
+      ctx.save();
+      ctx.translate(-Math.round(camX), -Math.round(camY));
+
+      // 1. Japanese City Streets & Asphalt Ground
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, RPG_MAP_W, RPG_MAP_H);
+
+      // Roads
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 320, RPG_MAP_W, 160);
+      ctx.fillRect(400, 0, 160, RPG_MAP_H);
+
+      // Crosswalk Stripes
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+      for (let x = 410; x < 550; x += 22) {
+        ctx.fillRect(x, 305, 12, 18);
+        ctx.fillRect(x, 475, 12, 18);
+      }
+
+      // Sakura Trees
+      const treeSpots = [{x: 80, y: 380}, {x: 740, y: 380}, {x: 80, y: 260}, {x: 720, y: 650}, {x: 340, y: 120}];
+      for (const t of treeSpots) {
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(t.x + 14, t.y + 20, 6, 16);
+        ctx.fillStyle = '#f472b6';
+        ctx.beginPath();
+        ctx.arc(t.x + 17, t.y + 16, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fbcfe8';
+        ctx.beginPath();
+        ctx.arc(t.x + 12, t.y + 12, 14, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Vending Machines
+      const vMachines = [{x: 370, y: 260}, {x: 580, y: 490}, {x: 760, y: 220}];
+      for (const vm of vMachines) {
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillRect(vm.x, vm.y, 16, 28);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(vm.x + 18, vm.y, 16, 28);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(vm.x + 3, vm.y + 4, 10, 8);
+        ctx.fillRect(vm.x + 21, vm.y + 4, 10, 8);
+      }
+
+      // 2. Draw Interactive Japanese Buildings
+      for (const [key, b] of Object.entries(rpgLocs)) {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+        // Neon Sign
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.fillRect(b.x + 6, b.y - 18, b.w - 12, 16);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(b.x + 6, b.y - 18, b.w - 12, 16);
+
+        ctx.fillStyle = '#f59e0b';
+        ctx.font = 'bold 8px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText(b.label, b.x + b.w / 2, b.y - 7);
+
+        // Door entrance glow
+        if (b.doorX !== undefined) {
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(b.doorX - 14, b.doorY - 18, 28, 18);
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(b.doorX - 14, b.doorY - 18, 28, 18);
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 7px Courier New';
+          ctx.fillText("DOOR", b.doorX, b.doorY - 6);
+        }
+      }
+
+      // Active Quest Beacon Pulsing Ring
+      let targetLoc = null;
+      if (rpgQuest === 1) targetLoc = rpgLocs.osakaFood;
+      else if (rpgQuest === 2 || rpgQuest === 7) targetLoc = rpgLocs.airbnb;
+      else if (rpgQuest === 3) targetLoc = rpgLocs.club;
+      else if (rpgQuest === 4) targetLoc = rpgLocs.lounge;
+      else if (rpgQuest === 5) targetLoc = rpgLocs.hotel;
+      else if (rpgQuest === 6) targetLoc = rpgLocs.alley;
+
+      if (targetLoc) {
+        const beaconPulse = Math.sin(Date.now() * 0.008) * 8;
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(targetLoc.x + targetLoc.w / 2, targetLoc.y + targetLoc.h / 2, 38 + beaconPulse, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#10b981';
+        ctx.font = 'bold 11px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText("▼ QUEST TARGET ▼", targetLoc.x + targetLoc.w / 2, targetLoc.y - 24);
+      }
+
+      // Draw Top-down Characters
+      drawTopDownChainsFR(ctx, rpgPlayer.x, rpgPlayer.y, rpgPlayer.facing, rpgPlayer.walkFrame, rpgPlayer.isFat);
+
+      const followers = getActiveFollowers();
+      if (followers.includes('bob')) {
+        drawTopDownBob(ctx, followerPositions.bob.x, followerPositions.bob.y, followerPositions.bob.facing);
+      }
+      if (followers.includes('billy')) {
+        drawTopDownBilly(ctx, followerPositions.billy.x, followerPositions.billy.y, followerPositions.billy.facing, followerPositions.billy.wobble);
+      }
+      if (followers.includes('kenji')) {
+        drawTopDownKenji(ctx, followerPositions.kenji.x, followerPositions.kenji.y, followerPositions.kenji.facing, followerPositions.kenji.walkFrame);
+      }
+      if (followers.includes('girl')) {
+        drawTopDownGirl(ctx, followerPositions.girl.x, followerPositions.girl.y, followerPositions.girl.facing, followerPositions.girl.walkFrame);
+      }
+
+      if (rpgPlayer.isDrunk) {
+        ctx.fillStyle = 'rgba(236, 72, 153, 0.12)';
+        ctx.fillRect(camX, camY, V_WIDTH, V_HEIGHT);
+      }
+
+      ctx.restore();
+    }
+
+    function renderRoomInterior(roomId) {
+      ctx.save();
+
+      if (roomId === 'AIRBNB') {
+        drawAirbnbInterior(ctx);
+      } else if (roomId === 'OSAKA_FOOD') {
+        drawOsakaFoodInterior(ctx);
+      } else if (roomId === 'CLUB') {
+        drawClubInterior(ctx);
+      } else if (roomId === 'LOUNGE') {
+        drawLoungeInterior(ctx);
+      } else if (roomId === 'HOTEL') {
+        drawHotelInterior(ctx);
+      }
+
+      // Draw player inside room
+      drawTopDownChainsFR(ctx, rpgPlayer.x, rpgPlayer.y, rpgPlayer.facing, rpgPlayer.walkFrame, rpgPlayer.isFat);
+
+      // Draw active followers inside room
+      const followers = getActiveFollowers();
+      if (followers.includes('bob')) {
+        drawTopDownBob(ctx, followerPositions.bob.x, followerPositions.bob.y, followerPositions.bob.facing);
+      }
+      if (followers.includes('billy')) {
+        drawTopDownBilly(ctx, followerPositions.billy.x, followerPositions.billy.y, followerPositions.billy.facing, followerPositions.billy.wobble);
+      }
+      if (followers.includes('kenji')) {
+        drawTopDownKenji(ctx, followerPositions.kenji.x, followerPositions.kenji.y, followerPositions.kenji.facing, followerPositions.kenji.walkFrame);
+      }
+      if (followers.includes('girl')) {
+        drawTopDownGirl(ctx, followerPositions.girl.x, followerPositions.girl.y, followerPositions.girl.facing, followerPositions.girl.walkFrame);
+      }
+
+      if (rpgPlayer.isDrunk) {
+        ctx.fillStyle = 'rgba(236, 72, 153, 0.12)';
+        ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT);
+      }
+
+      ctx.restore();
+    }
+
+    // --- ROOM INTERIOR LAYOUT DRAWINGS ---
+    function drawAirbnbInterior(ctx) {
+      // Warm parquet wood floor
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT);
+
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 1;
+      for (let y = 50; y < V_HEIGHT; y += 14) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(V_WIDTH, y);
+        ctx.stroke();
+      }
+
+      // Tatami mat zone: x = 40..250, y = 70..210
+      ctx.fillStyle = '#84cc16';
+      ctx.fillRect(40, 70, 210, 140);
+      ctx.strokeStyle = '#4d7c0f';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(40, 70, 210, 140);
+      ctx.fillStyle = '#166534';
+      ctx.fillRect(40, 138, 210, 4);
+      ctx.fillRect(143, 70, 4, 140);
+
+      // Shoji screen north wall
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 0, V_WIDTH, 50);
+      ctx.fillStyle = '#f8fafc';
+      for (let x = 20; x < V_WIDTH - 20; x += 36) {
+        ctx.fillRect(x, 10, 30, 34);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x, 10, 30, 34);
+        ctx.strokeRect(x, 27, 30, 1);
+        ctx.strokeRect(x + 15, 10, 1, 34);
+      }
+
+      // Animated Japanese TV
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(200, 8, 80, 36);
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(200, 8, 80, 36);
+      const tvColor = Math.sin(Date.now() * 0.005) > 0 ? '#38bdf8' : '#ec4899';
+      ctx.fillStyle = tvColor;
+      ctx.fillRect(206, 12, 68, 28);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 8px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillText("JAPANESE TV 📺", 240, 28);
+
+      // Kotatsu table on tatami
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(80, 110, 70, 40);
+      ctx.fillStyle = '#9a3412';
+      ctx.fillRect(84, 114, 62, 32);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(105, 130, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#16a34a';
+      ctx.beginPath();
+      ctx.arc(105, 130, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(120, 122, 16, 14);
+
+      // Blue Couch on right
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillRect(290, 80, 110, 50);
+      ctx.fillStyle = '#3b82f6';
+      ctx.fillRect(295, 85, 100, 38);
+      ctx.strokeStyle = '#1d4ed8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(295, 85, 50, 38);
+      ctx.strokeRect(345, 85, 50, 38);
+
+      // Bonsai Plant
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(15, 60, 18, 16);
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.arc(24, 54, 12, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Fridge
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(425, 55, 35, 65);
+      ctx.strokeStyle = '#64748b';
+      ctx.strokeRect(425, 55, 35, 65);
+      ctx.strokeRect(425, 88, 35, 1);
+      ctx.fillStyle = '#3b82f6';
+      ctx.font = '7px sans-serif';
+      ctx.fillText("FRIDGE", 442, 75);
+
+      // Bob and Billy lounging if bobAtAirbnb
+      if (bobAtAirbnb) {
+        drawTopDownBob(ctx, 320, 88, 'down');
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 8px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText("Bob (Chillin)", 328, 78);
+
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.ellipse(75, 175, 14, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        drawTopDownBilly(ctx, 67, 162, 'down', Math.sin(Date.now() * 0.004) * 2);
+        ctx.fillStyle = '#a855f7';
+        ctx.font = 'bold 8px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText("Billy (Watching TV)", 75, 155);
+      }
+
+      drawExitDoor(ctx, "EXIT TO STREET 🚪");
+    }
+
+    function drawOsakaFoodInterior(ctx) {
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT);
+
+      ctx.strokeStyle = '#27272a';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < V_WIDTH; x += 24) {
+        for (let y = 50; y < V_HEIGHT; y += 24) {
+          ctx.strokeRect(x, y, 24, 24);
+        }
+      }
+
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(0, 0, V_WIDTH, 50);
+      for (let x = 30; x < V_WIDTH - 30; x += 40) {
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(x, 10, 24, 32);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.strokeRect(x, 10, 24, 32);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(x + 10, 16, 4, 18);
+      }
+
+      const lanterns = [70, 150, 240, 330, 410];
+      lanterns.forEach(lx => {
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(lx, 35, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(lx - 5, 29, 10, 12);
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.15)';
+        ctx.beginPath();
+        ctx.arc(lx, 35, 24, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Long Master Counter
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(40, 80, 400, 35);
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(45, 84, 390, 27);
+
+      // Steaming Ramen Pot
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(125, 55, 32, 26);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(122, 53, 38, 4);
+      const steamPulse = Math.sin(Date.now() * 0.008) * 3;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+      ctx.beginPath();
+      ctx.arc(135 + steamPulse, 42, 4, 0, Math.PI * 2);
+      ctx.arc(145 - steamPulse, 34, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Takoyaki Grill
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(295, 55, 50, 25);
+      for (let tx = 302; tx < 340; tx += 10) {
+        for (let ty = 60; ty < 76; ty += 8) {
+          ctx.fillStyle = '#d97706';
+          ctx.beginPath();
+          ctx.arc(tx, ty, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(tx - 1, ty - 1, 2, 2);
+        }
+      }
+
+      drawChefTaro(ctx, 232, 55);
+
+      for (let bx = 90; bx < 390; bx += 70) {
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(bx, 96, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(bx - 3, 93, 6, 3);
+      }
+
+      for (let sx = 90; sx < 390; sx += 70) {
+        ctx.fillStyle = '#78350f';
+        ctx.beginPath();
+        ctx.arc(sx, 125, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath();
+        ctx.arc(sx, 125, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(35, 170, 60, 40);
+      ctx.fillRect(385, 170, 60, 40);
+
+      drawExitDoor(ctx, "EXIT TO STREET 🚪");
+    }
+
+    function drawClubInterior(ctx) {
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT);
+
+      // Dance floor
+      const dfX = 140, dfY = 85, dfW = 200, dfH = 100;
+      const tileCols = ['#ec4899', '#3b82f6', '#10b981', '#a855f7', '#f59e0b', '#06b6d4'];
+      const tTime = Math.floor(Date.now() * 0.003);
+      for (let x = dfX; x < dfX + dfW; x += 25) {
+        for (let y = dfY; y < dfY + dfH; y += 25) {
+          const colIdx = Math.abs((Math.floor(x / 25) + Math.floor(y / 25) + tTime) % tileCols.length);
+          ctx.fillStyle = tileCols[colIdx];
+          ctx.fillRect(x + 1, y + 1, 23, 23);
+        }
+      }
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(dfX, dfY, dfW, dfH);
+
+      // Disco Ball
+      const dbX = 240, dbY = 32;
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(dbX - 1, 0, 2, 24);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(dbX, dbY, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.lineWidth = 1.5;
+      const dbAngle = (Date.now() * 0.002) % (Math.PI * 2);
+      for (let i = 0; i < 6; i++) {
+        const a = dbAngle + (i * Math.PI) / 3;
+        ctx.beginPath();
+        ctx.moveTo(dbX, dbY);
+        ctx.lineTo(dbX + Math.cos(a) * 180, dbY + Math.sin(a) * 180);
+        ctx.stroke();
+      }
+
+      // DJ Booth
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(195, 30, 90, 32);
+      ctx.strokeStyle = '#ec4899';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(195, 30, 90, 32);
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(220, 46, 9, 0, Math.PI * 2);
+      ctx.arc(260, 46, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f43f5e';
+      ctx.font = 'bold 7px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillText("DJ BEATS 🎧", 240, 25);
+
+      // Cocktail Bar
+      ctx.fillStyle = '#1e1b4b';
+      ctx.fillRect(370, 70, 95, 120);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(370, 70, 95, 120);
+      const bottleColors = ['#10b981', '#f43f5e', '#38bdf8', '#fbbf24', '#a855f7'];
+      for (let bx = 380; bx < 455; bx += 14) {
+        ctx.fillStyle = bottleColors[Math.floor(bx) % bottleColors.length];
+        ctx.fillRect(bx, 50, 6, 15);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(bx + 1, 46, 4, 4);
+      }
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 8px Courier New';
+      ctx.fillText("SAKE BAR 🍸", 418, 90);
+
+      // Kenji waiting by the bar if not yet in traveling party
+      if (!kenjiInParty) {
+        drawTopDownKenji(ctx, 355, 115, 'left', 0);
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 8px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText("Kenji [SPACE]", 363, 102);
+      }
+
+      drawDancerNPC(ctx, 80, 110, '#f59e0b');
+      drawDancerNPC(ctx, 70, 160, '#10b981');
+      drawDancerNPC(ctx, 395, 210, '#ec4899');
+
+      drawExitDoor(ctx, "EXIT TO STREET 🚪");
+    }
+
+    function drawLoungeInterior(ctx) {
+      ctx.fillStyle = '#3b0764';
+      ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT);
+
+      ctx.strokeStyle = '#581c87';
+      ctx.lineWidth = 1.5;
+      for (let x = 0; x < V_WIDTH; x += 40) {
+        for (let y = 50; y < V_HEIGHT; y += 40) {
+          ctx.strokeRect(x, y, 40, 40);
+        }
+      }
+
+      ctx.fillStyle = '#1e1b4b';
+      ctx.fillRect(0, 0, V_WIDTH, 50);
+      ctx.strokeStyle = '#ec4899';
+      ctx.strokeRect(0, 48, V_WIDTH, 2);
+
+      ctx.fillStyle = '#f43f5e';
+      ctx.font = 'bold 10px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillText("BOYS LOUNGE & DARTS 🎯", 240, 24);
+
+      // Couches & boys
+      ctx.fillStyle = '#4c1d95';
+      ctx.fillRect(40, 80, 120, 45);
+      ctx.fillRect(40, 80, 45, 110);
+      ctx.fillStyle = '#6d28d9';
+      ctx.fillRect(45, 85, 110, 35);
+      ctx.fillRect(45, 85, 35, 100);
+
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(100, 130, 45, 35);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(110, 140, 5, 8);
+      ctx.fillRect(125, 140, 5, 8);
+
+      drawLoungeBoy(ctx, 115, 95, "Ren", '#38bdf8');
+      drawLoungeBoy(ctx, 60, 140, "Yuki", '#4ade80');
+      drawLoungeBoy(ctx, 115, 175, "Hiro", '#fb923c');
+
+      // Dartboard Cabinet
+      const dbX = 380, dbY = 70;
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(dbX - 25, dbY - 30, 70, 95);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(dbX - 25, dbY - 30, 70, 95);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(dbX + 10, dbY + 15, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(dbX + 10, dbY + 15, 18, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(dbX + 10, dbY + 15, 12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(dbX + 10, dbY + 15, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(dbX - 10, dbY - 24, 40, 12);
+      ctx.fillStyle = '#22c55e';
+      ctx.font = 'bold 9px Courier New';
+      ctx.fillText("180!", dbX + 10, dbY - 14);
+
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(260, 90, 4, 70);
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = '7px sans-serif';
+      ctx.fillText("THROW LINE", 262, 85);
+
+      // Aoi waiting by the dartboard if not in traveling party
+      if (!girlInParty) {
+        drawTopDownGirl(ctx, 335, 120, 'left', 0);
+        ctx.fillStyle = '#f472b6';
+        ctx.font = 'bold 8px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText("Aoi [SPACE]", 343, 108);
+      }
+
+      drawExitDoor(ctx, "EXIT TO STREET 🚪");
+    }
+
+    function drawHotelInterior(ctx) {
+      ctx.fillStyle = '#4a044e';
+      ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT);
+
+      ctx.fillStyle = '#fdf2f8';
+      ctx.fillRect(100, 60, 280, 150);
+      ctx.strokeStyle = '#f472b6';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(100, 60, 280, 150);
+
+      ctx.fillStyle = '#701a75';
+      ctx.fillRect(0, 0, V_WIDTH, 50);
+      for (let x = 20; x < V_WIDTH; x += 30) {
+        ctx.fillStyle = '#f472b6';
+        ctx.font = '12px sans-serif';
+        ctx.fillText("♥", x, 32);
+      }
+
+      // Giant Heart-shaped Bed
+      const bedX = 240, bedY = 115;
+      ctx.fillStyle = '#e11d48';
+      ctx.beginPath();
+      ctx.moveTo(bedX, bedY + 35);
+      ctx.bezierCurveTo(bedX - 45, bedY + 20, bedX - 55, bedY - 25, bedX, bedY - 10);
+      ctx.bezierCurveTo(bedX + 55, bedY - 25, bedX + 45, bedY + 20, bedX, bedY + 35);
+      ctx.fill();
+      ctx.strokeStyle = '#ffd1dc';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(bedX - 18, bedY - 4, 12, 7, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(bedX + 18, bedY - 4, 12, 7, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Nightstand & Champagne
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(315, 90, 32, 35);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(323, 80, 16, 14);
+      ctx.fillStyle = '#15803d';
+      ctx.fillRect(328, 70, 6, 14);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(329, 67, 4, 5);
+
+      ctx.fillStyle = '#ec4899';
+      ctx.font = 'bold 9px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillText("♥ LOVE SUITE ♥", bedX, 68);
+
+      ctx.fillStyle = 'rgba(236, 72, 153, 0.08)';
+      ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT);
+
+      drawExitDoor(ctx, "EXIT TO STREET 🚪");
+    }
+
+    function drawExitDoor(ctx, label) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(210, 242, 60, 24);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(210, 242, 60, 24);
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.font = 'bold 7px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillText(label || "EXIT 🚪", 240, 256);
+    }
+
+    // --- CHARACTER & NPC DRAWINGS ---
+    function drawTopDownChainsFR(ctx, x, y, facing, walkFrame, isFat) {
+      ctx.save();
+      const centerX = x + 8;
+      const centerY = y + 12;
+
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(centerX, centerY + 8, isFat ? 13 : 9, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      ctx.fillStyle = isFat ? '#f59e0b' : '#0f172a';
+      ctx.beginPath();
+      ctx.arc(centerX, centerY + 2, isFat ? 9 : 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.arc(centerX, centerY - 6, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(centerX - 3, centerY - 5, 6, 2.5);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(centerX - 1, centerY - 4, 2, 1.5);
+
+      ctx.restore();
+    }
+
+    function drawTopDownBob(ctx, x, y, facing) {
+      ctx.save();
+      const centerX = x + 8;
+      const centerY = y + 12;
+
+      ctx.strokeStyle = 'rgba(0, 242, 254, 0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, 15 + Math.sin(Date.now() * 0.01) * 3, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(centerX, centerY + 7, 8, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fef3c7';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY - 5, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(centerX - 4, centerY - 6, 8, 2.5);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(centerX - 3, centerY - 6, 2, 1);
+
+      ctx.restore();
+    }
+
+    function drawTopDownBilly(ctx, x, y, facing, wobble) {
+      ctx.save();
+      const wobbleX = Math.sin(wobble || 0) * 3;
+      const centerX = x + 8 + wobbleX;
+      const centerY = y + 12;
+
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(centerX, centerY + 7, 7, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fef3c7';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY - 5, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#000';
+      ctx.fillRect(centerX - 2, centerY - 6, 1.5, 1.5);
+      ctx.fillRect(centerX + 2, centerY - 7, 1.2, 1.2);
+
+      ctx.fillStyle = '#f43f5e';
+      ctx.fillRect(centerX, centerY - 3, 2, 2.5);
+
+      ctx.restore();
+    }
+
+    function drawTopDownKenji(ctx, x, y, facing, walkFrame) {
+      ctx.save();
+      const centerX = x + 8;
+      const centerY = y + 12;
+
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(centerX, centerY + 8, 8, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cobalt Streetwear Jacket
+      ctx.fillStyle = '#2563eb';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY + 2, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(centerX - 1.5, centerY - 2, 3, 4);
+
+      // Head
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.arc(centerX, centerY - 6, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Spiky Cobalt Blue Hair
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath();
+      ctx.moveTo(centerX - 6, centerY - 7);
+      ctx.lineTo(centerX - 7, centerY - 13);
+      ctx.lineTo(centerX - 3, centerY - 10);
+      ctx.lineTo(centerX, centerY - 14);
+      ctx.lineTo(centerX + 3, centerY - 10);
+      ctx.lineTo(centerX + 7, centerY - 13);
+      ctx.lineTo(centerX + 6, centerY - 7);
+      ctx.closePath();
+      ctx.fill();
+
+      // Eyes & confident smirk
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(centerX - 3, centerY - 7, 1.5, 1.5);
+      ctx.fillRect(centerX + 1.5, centerY - 7, 1.5, 1.5);
+      ctx.fillRect(centerX - 1.5, centerY - 4, 3, 1.2);
+
+      ctx.restore();
+    }
+
+    function drawTopDownGirl(ctx, x, y, facing, walkFrame) {
+      ctx.save();
+      const centerX = x + 8;
+      const centerY = y + 12;
+
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(centerX, centerY + 8, 8, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cute Pink Outfit
+      ctx.fillStyle = '#ec4899';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY + 2, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#a855f7';
+      ctx.fillRect(centerX - 5, centerY + 1, 10, 2);
+
+      // Head
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.arc(centerX, centerY - 6, 5.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Big cute anime eyes & blush
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(centerX - 3, centerY - 7, 1.8, 2);
+      ctx.fillRect(centerX + 1.2, centerY - 7, 1.8, 2);
+      ctx.fillStyle = '#fb7185';
+      ctx.fillRect(centerX - 4.5, centerY - 5, 2, 1.2);
+      ctx.fillRect(centerX + 2.5, centerY - 5, 2, 1.2);
+
+      // Pink Bow Ribbon
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.ellipse(centerX - 4, centerY - 12, 3.5, 2.5, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(centerX + 4, centerY - 12, 3.5, 2.5, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd1dc';
+      ctx.beginPath();
+      ctx.arc(centerX, centerY - 12, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (Math.sin(Date.now() * 0.005 + centerX) > 0.8) {
+        ctx.fillStyle = '#f472b6';
+        ctx.fillRect(centerX + 7, centerY - 14, 2, 2);
+        ctx.fillRect(centerX + 6, centerY - 15, 4, 1);
+      }
+
+      ctx.restore();
+    }
+
+    function drawChefTaro(ctx, x, y) {
+      const cx = x + 8, cy = y + 10;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(cx - 7, cy - 2, 14, 16);
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(cx - 7, cy - 2, 14, 16);
+
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 7, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - 7, cy - 10, 14, 3);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 8.5, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#000';
+      ctx.fillRect(cx - 3, cy - 7, 1.5, 1);
+      ctx.fillRect(cx + 1.5, cy - 7, 1.5, 1);
+      ctx.fillRect(cx - 2, cy - 4, 4, 1);
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.font = 'bold 7px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillText("Chef Taro 🍜", cx, cy - 13);
+    }
+
+    function drawLoungeBoy(ctx, x, y, name, hairColor) {
+      const cx = x + 8, cy = y + 10;
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(cx, cy + 2, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 5, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = hairColor || '#38bdf8';
+      ctx.fillRect(cx - 5, cy - 10, 10, 4);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(cx - 2, cy - 6, 1, 1);
+      ctx.fillRect(cx + 1, cy - 6, 1, 1);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '7px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(name, cx, cy - 12);
+    }
+
+    function drawDancerNPC(ctx, x, y, glowColor) {
+      const cx = x + 8, cy = y + 10;
+      const bounce = Math.sin(Date.now() * 0.01 + x) * 2;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(cx, cy + bounce, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 6 + bounce, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = glowColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + 5, cy - 2 + bounce);
+      ctx.lineTo(cx + 12, cy - 10 + bounce);
+      ctx.stroke();
+    }
+
+    function renderEatingMinigame(ctx) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+      ctx.fillRect(60, 40, V_WIDTH - 120, V_HEIGHT - 80);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(60, 40, V_WIDTH - 120, V_HEIGHT - 80);
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.font = 'bold 16px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillText("🍜 OSAKA NIGHT FOOD: EAT TO GET FAT! 🍜", V_WIDTH / 2, 75);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '12px Courier New';
+      ctx.fillText(`Press SPACE when the bar hits the GREEN section! (${eatSuccessCount}/3)`, V_WIDTH / 2, 105);
+
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(V_WIDTH / 2, 140, 24, 0, Math.PI);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(V_WIDTH / 2 - 16, 134, 32, 6);
+
+      const barX = 100;
+      const barY = 175;
+      const barW = 280;
+      const barH = 22;
+
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(barX, barY, barW, barH);
+
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(barX + barW * 0.40, barY, barW * 0.20, barH);
+
+      const indicatorX = barX + (barW * eatBarPos);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(indicatorX - 3, barY - 4, 6, barH + 8);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(indicatorX - 3, barY - 4, 6, barH + 8);
+    }
+
+    function renderDartsMinigame(ctx) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+      ctx.fillRect(60, 30, V_WIDTH - 120, V_HEIGHT - 60);
+      ctx.strokeStyle = '#ec4899';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(60, 30, V_WIDTH - 120, V_HEIGHT - 60);
+
+      ctx.fillStyle = '#ec4899';
+      ctx.font = 'bold 16px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillText("🎯 DARTS MATCH WITH AOI 🎯", V_WIDTH / 2, 60);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '12px Courier New';
+      ctx.fillText(`UP/DOWN Arrows to Aim • SPACE to Throw (${dartHits}/3)`, V_WIDTH / 2, 85);
+
+      const boardX = 350;
+      const boardY = 145;
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(boardX, boardY, 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(boardX, boardY, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(boardX, boardY, 20, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(boardX, boardY, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (!dartThrowing) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(boardX, dartAimY, 10, 0, Math.PI * 2);
+        ctx.moveTo(boardX - 14, dartAimY);
+        ctx.lineTo(boardX + 14, dartAimY);
+        ctx.moveTo(boardX, dartAimY - 14);
+        ctx.lineTo(boardX, dartAimY + 14);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(110, dartAimY - 8, 16, 16);
+      } else {
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(dartX, dartY - 2, 14, 4);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(dartX + 14, dartY - 1, 4, 2);
+      }
+    }
+
+    function triggerWorld2Victory() {
+      sound.playWin();
+      gameState = STATE_VICTORY;
+
+      const victoryTitle = document.getElementById('victory-title');
+      const victorySubtitle = document.getElementById('victory-subtitle');
+      const victoryQuote = document.getElementById('victory-quote');
+      const nextlevelBtn = document.getElementById('nextlevel-btn');
+      const startW2Btn = document.getElementById('start-w2-btn');
+
+      victoryTitle.textContent = "WORLD 2 COMPLETE! 🇯🇵";
+      victorySubtitle.textContent = "ChainsFR, Bob, Billy, Kenji & Aoi conquered Japan! Best trip ever!";
+      victoryQuote.textContent = '"como se dice we got fat, played darts, got robbed, and lived our best lives!"';
+      nextlevelBtn.classList.add('hidden');
+      startW2Btn.classList.add('hidden');
+
+      spawnParticles(V_WIDTH / 2, V_HEIGHT / 2, 120, ['#10b981', '#f59e0b', '#ec4899', '#3b82f6', '#fff'], 4, false);
+      victoryScreen.classList.remove('hidden');
+    }
+
+    // --- GAME ENGINE MASTER LOOP ---
+    function update() {
+      if (gameState !== STATE_PLAYING) return;
+      if (currentMode === MODE_PLATFORMER) updatePlatformer();
+      else updateRPG();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      ctx.scale(2, 2);
+
+      if (currentMode === MODE_PLATFORMER) renderPlatformer();
+      else renderRPG();
+
+      ctx.restore();
+    }
+
+    function gameLoop() {
+      update();
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // --- SCREEN MANAGERS ---
+    const titleScreen = document.getElementById('title-screen');
+    const gameoverScreen = document.getElementById('gameover-screen');
+    const victoryScreen = document.getElementById('victory-screen');
+    const retryBtn = document.getElementById('retry-btn');
+    const gameoverTitleBtn = document.getElementById('gameover-title-btn');
+    const playagainBtn = document.getElementById('playagain-btn');
+    const nextlevelBtn = document.getElementById('nextlevel-btn');
+    const startW2Btn = document.getElementById('start-w2-btn');
+    const victoryTitleBtn = document.getElementById('victory-title-btn');
+
+    function startLevel(lvl) {
+      if (lvl === 2 && unlockedLevel < 2) return;
+      if (lvl === 3 && unlockedLevel < 3) return;
+
+      currentMode = MODE_PLATFORMER;
+      sound.init();
+      buildLevel(lvl);
+      gameState = STATE_PLAYING;
+      titleScreen.classList.add('hidden');
+      gameoverScreen.classList.add('hidden');
+      victoryScreen.classList.add('hidden');
+      partyBanner.classList.add('hidden');
+      dialogueBox.classList.add('hidden');
+    }
+
+    function showTitle() {
+      gameState = STATE_TITLE;
+      refreshTitleButtons();
+      titleScreen.classList.remove('hidden');
+      gameoverScreen.classList.add('hidden');
+      victoryScreen.classList.add('hidden');
+      partyBanner.classList.add('hidden');
+      dialogueBox.classList.add('hidden');
+      glowEl.classList.remove('active', 'flashing');
+      hudInvincible.style.display = 'none';
+    }
+
+    function triggerGameOver() {
+      player.isDead = true;
+      sound.playHurt();
+      spawnParticles(player.x + player.w / 2, player.y + player.h / 2, 25, ['#000000', '#ef4444', '#ffffff'], 2);
+      gameState = STATE_GAMEOVER;
+      setTimeout(() => {
+        gameoverScreen.classList.remove('hidden');
+      }, 500);
+    }
+
+    function triggerVictory() {
+      sound.playWin();
+      gameState = STATE_VICTORY;
+
+      const victoryTitle = document.getElementById('victory-title');
+      const victorySubtitle = document.getElementById('victory-subtitle');
+      const victoryQuote = document.getElementById('victory-quote');
+
+      startW2Btn.classList.add('hidden');
+
+      if (currentLevel === 1) {
+        saveUnlock(2);
+        victoryTitle.textContent = "LEVEL 1 COMPLETE!";
+        victorySubtitle.textContent = "You conquered Level 1 and found Verity! Level 2 is UNLOCKED!";
+        victoryQuote.textContent = '"como se dice im trynna verity"';
+        nextlevelBtn.classList.remove('hidden');
+        nextlevelBtn.textContent = "Continue to Level 2";
+        spawnParticles(finishGoal.x + 88, GROUND_Y - 40, 50, ['#fbbf24', '#1d4ed8', '#dc2626', '#ffffff'], 3, false);
+      } else if (currentLevel === 2) {
+        saveUnlock(3);
+        victoryTitle.textContent = "LEVEL 2 COMPLETE!";
+        victorySubtitle.textContent = "ChainsFR & Bob reached Falsity! Level 3 is UNLOCKED!";
+        victoryQuote.textContent = '"como se dice im trynna fuh"';
+        nextlevelBtn.classList.remove('hidden');
+        nextlevelBtn.textContent = "Continue to Level 3";
+        spawnParticles(finishGoal.x + 88, GROUND_Y - 40, 60, ['#3b82f6', '#00d2d3', '#fbbf24', '#ffffff'], 3.2, false);
+      } else {
+        unlockWorld2();
+        victoryTitle.textContent = "TRILOGY COMPLETE!";
+        victorySubtitle.textContent = "You beat World 1! Ready for World 2: Japan RPG?";
+        victoryQuote.textContent = '"lets go make a baby"';
+        nextlevelBtn.classList.add('hidden');
+        startW2Btn.classList.remove('hidden');
+        spawnParticles(finishGoal.x + 88, GROUND_Y - 40, 80, ['#f472b6', '#fb7185', '#fbbf24', '#38bdf8', '#fff'], 3.5, false);
+      }
+
+      victoryScreen.classList.remove('hidden');
+    }
+
+    document.getElementById('lvl1-btn').addEventListener('click', () => startLevel(1));
+    document.getElementById('lvl2-btn').addEventListener('click', () => startLevel(2));
+    document.getElementById('lvl3-btn').addEventListener('click', () => startLevel(3));
+    document.getElementById('w2-btn').addEventListener('click', () => startWorld2());
+
+    retryBtn.addEventListener('click', () => {
+      if (currentMode === MODE_PLATFORMER) startLevel(currentLevel);
+      else startWorld2();
+    });
+    gameoverTitleBtn.addEventListener('click', showTitle);
+    playagainBtn.addEventListener('click', () => {
+      if (currentMode === MODE_PLATFORMER) startLevel(currentLevel);
+      else startWorld2();
+    });
+    nextlevelBtn.addEventListener('click', () => startLevel(currentLevel + 1));
+    startW2Btn.addEventListener('click', () => startWorld2());
+    victoryTitleBtn.addEventListener('click', showTitle);
+
+    refreshTitleButtons();
+    buildLevel(1);
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
