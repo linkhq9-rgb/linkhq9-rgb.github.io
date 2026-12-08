@@ -1,40 +1,127 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <link rel="icon" href="favicon.ico">
-    <link rel="stylesheet" href="style.css">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Links HQ</title>
+    <link rel="stylesheet" href="style.css">
 
+    <style>
+        /* Responsive card grid */
+        .games, .other-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+            gap: 18px;
+            width: 100%;
+            margin: 20px 0 30px;
+        }
+
+        .game-btn, .other-card {
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            min-width: 0;
+            overflow: hidden;
+            padding: 12px;
+            border: 1px solid rgba(255,255,255,.18);
+            border-radius: 12px;
+            background: rgba(25, 20, 38, .88);
+            color: white;
+            text-decoration: none;
+            text-align: center;
+            transition: transform .15s ease, border-color .15s ease;
+        }
+
+        .game-btn:hover, .other-card:hover {
+            transform: translateY(-3px);
+            border-color: #a020f0;
+        }
+
+        .game-image {
+            display: block;
+            width: 100%;
+            height: 145px;
+            margin-bottom: 12px;
+            object-fit: cover;
+            border-radius: 8px;
+            background: rgba(255,255,255,.06);
+        }
+
+        .game-image[hidden] { display: none; }
+
+        .card-title {
+            display: block;
+            padding: 7px 3px 3px;
+            overflow-wrap: anywhere;
+        }
+
+        @media (max-width: 520px) {
+            .games, .other-grid {
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+                gap: 12px;
+            }
+            .game-image { height: 115px; }
+        }
+    </style>
 </head>
 
 <body>
     <div class="background"></div>
 
-    <div class="container">
+    <main class="container">
         <h1>LINK'S HQ</h1>
         <p>Game Links</p>
 
         <div class="games">
-            <a href="sans-fight/" class="game-btn">sans fight</a>
-            <a href="utdr-guess-who/" class="game-btn">ut/dr/uty/mrb guess who</a>
-            <a href="chess/" class="game-btn">chess</a>
-            <a href="mikes-big-showdown/" class="game-btn">mikes big showdown</a>
-            <a href="vividstasis/" class="game-btn">vivid/stasis (not currently working)</a>
-            <a href="celeste/" class="game-btn">celeste</a>
-            <a href="chainsfr the game/" class="game-btn">chainsfr the game</a>
-            <a href="beatblock/" class="game-btn">beatblock</a>
-            <a href="adofai/" class="game-btn">a dance of fire and ice (buggy)</a>
+            <!-- To add a picture: put it in an "images" folder and change the src.
+                 Example: src="images/sans-fight.png". If the image is missing,
+                 the picture area automatically stays hidden. -->
+            <a href="sans-fight/" class="game-btn">
+                <img class="game-image" src="images/sans-fight.png" alt="Sans Fight preview" onerror="this.hidden=true">
+                <span class="card-title">sans fight</span>
+            </a>
+            <a href="utdr-guess-who/" class="game-btn">
+                <img class="game-image" src="images/guess-who.png" alt="Guess Who preview" onerror="this.hidden=true">
+                <span class="card-title">ut/dr/uty/mrb guess who</span>
+            </a>
+            <a href="chess/" class="game-btn">
+                <img class="game-image" src="images/chess.png" alt="Chess preview" onerror="this.hidden=true">
+                <span class="card-title">chess</span>
+            </a>
+            <a href="mikes-big-showdown/" class="game-btn">
+                <img class="game-image" src="images/mikes-big-showdown.png" alt="Mike's Big Showdown preview" onerror="this.hidden=true">
+                <span class="card-title">mikes big showdown</span>
+            </a>
+            <!-- <a href="vividstasis/" class="game-btn">
+                <img class="game-image" src="images/vividstasis.png" alt="Vivid/Stasis preview" onerror="this.hidden=true">
+                <span class="card-title">vivid/stasis (not currently working)</span>
+            </a> -->
+            <a href="celeste/" class="game-btn">
+                <img class="game-image" src="images/celeste.png" alt="Celeste preview" onerror="this.hidden=true">
+                <span class="card-title">celeste</span>
+            </a>
+            <a href="chainsfr the game/" class="game-btn">
+                <img class="game-image" src="images/chainsfr.png" alt="Chainsfr the Game preview" onerror="this.hidden=true">
+                <span class="card-title">chainsfr the game</span>
+            </a>
+            <a href="beatblock/" class="game-btn">
+                <img class="game-image" src="images/beatblock.png" alt="Beatblock preview" onerror="this.hidden=true">
+                <span class="card-title">beatblock</span>
+            </a>
+            <a href="adofai/" class="game-btn">
+                <img class="game-image" src="images/adofai.png" alt="A Dance of Fire and Ice preview" onerror="this.hidden=true">
+                <span class="card-title">a dance of fire and ice (buggy)</span>
+            </a>
         </div>
+
         <p>Other stuff</p>
         <div class="other">
-            <a href="vividstasischart-main/" class="other">vivid/stasis chart editor</a>
+            <a href="vividstasischart-main/" class="game-btn>vivid/stasis chart editor">
         </div>
-    </div>
+    </main>
 
     <script src="script.js"></script>
 </body>
-
 </html>
